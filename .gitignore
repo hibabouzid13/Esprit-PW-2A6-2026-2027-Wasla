@@ -14,3 +14,5 @@ vendor/
 
 # Secrets locaux (clé API de Wasel / Gemini)
 config/wasel.local.php
+# Identifiants MySQL locaux (utilisateur dédié wasla_app)
+config/database.local.php

@@ -21,6 +21,42 @@ date_default_timezone_set('Africa/Tunis');
 /** Durée maximale d'inactivité d'une session (secondes) : 30 minutes. */
 const SESSION_LIFETIME = 1800;
 
+/**
+ * Mode développement : true affiche le détail des erreurs PHP à l'écran.
+ * Toujours false sur un site public : un message d'erreur révèle chemins, requêtes SQL, versions.
+ * Les erreurs restent écrites dans le journal PHP (C:\xampp\php\logs\php_error_log).
+ */
+const WASLA_DEBUG = false;
+
+/** Le site est-il servi en HTTPS ? (cookie « Secure » et HSTS seulement dans ce cas) */
+$estHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+
+// ---------------------------------------------------------------------
+// 0. Erreurs : jamais affichées aux visiteurs, toujours journalisées
+// ---------------------------------------------------------------------
+ini_set('display_errors', WASLA_DEBUG ? '1' : '0');
+ini_set('display_startup_errors', WASLA_DEBUG ? '1' : '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+if (!WASLA_DEBUG) {
+    // Exception non rattrapée (base arrêtée, bug…) : page 500 neutre, détail dans le journal seulement.
+    // Page volontairement autonome (pas de layout) : elle ne doit pas dépendre de la base qui a peut-être échoué.
+    set_exception_handler(function (Throwable $e): void {
+        error_log('WASLA — exception non rattrapée : ' . $e);
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: text/html; charset=utf-8');
+        }
+        echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+           . '<title>Erreur — WASLA</title></head><body style="font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem">'
+           . '<h1>Une erreur est survenue</h1><p>Le service est momentanément indisponible. Veuillez réessayer dans quelques instants.</p>'
+           . '<p><a href="index.php">Retour à l\'accueil</a></p></body></html>';
+    });
+}
+
 // ---------------------------------------------------------------------
 // 1. Session sécurisée (les ini_set doivent précéder session_start)
 // ---------------------------------------------------------------------
@@ -28,7 +64,7 @@ ini_set('session.use_strict_mode', '1');   // refuse les identifiants de session
 ini_set('session.use_only_cookies', '1');  // jamais d'identifiant de session dans l'URL
 ini_set('session.cookie_httponly', '1');   // cookie invisible pour JavaScript (vol via XSS)
 ini_set('session.cookie_samesite', 'Lax'); // limite le CSRF
-// ini_set('session.cookie_secure', '1');  // à activer si le site est servi en HTTPS
+ini_set('session.cookie_secure', $estHttps ? '1' : '0');  // cookie envoyé seulement en HTTPS quand le site l'utilise
 session_start();
 
 // ---------------------------------------------------------------------
@@ -51,8 +87,17 @@ $_SESSION['last_activity'] = time();
 header('X-Frame-Options: DENY');                                // anti clickjacking
 header('X-Content-Type-Options: nosniff');                      // pas de « devinette » du type MIME
 header('Referrer-Policy: strict-origin-when-cross-origin');
-// CSP : scripts uniquement depuis nos fichiers .js (aucun <script> en ligne, aucun onclick="…")
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+// CSP : scripts uniquement depuis nos fichiers .js (aucun <script> en ligne, aucun onclick="…"),
+// aucun plugin (<object>, <embed>), connexions fetch() vers notre serveur seulement
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+// Fonctions du navigateur : seule la géolocalisation est utile (carte des refuges, module 3)
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()');
+header('Cross-Origin-Opener-Policy: same-origin');            // une autre fenêtre ne peut pas manipuler la nôtre
+header('X-Permitted-Cross-Domain-Policies: none');
+header_remove('X-Powered-By');                                // ne pas annoncer la version de PHP
+if ($estHttps) {
+    header('Strict-Transport-Security: max-age=31536000');    // HSTS : toujours HTTPS ensuite
+}
 
 // ---------------------------------------------------------------------
 // 4. Chargement des classes

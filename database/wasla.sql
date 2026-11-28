@@ -14,7 +14,7 @@
 -- Accès depuis PHP : uniquement via PDO (config/database.php → Database::getConnexion()).
 --
 -- Plan :
---   COMMUN    zone, utilisateur, notification
+--   COMMUN    zone, utilisateur, notification, tentative_connexion
 --   MODULE 1  interruption, signalement, confirmation, alerte, lieu_suivi, preference_alerte
 --   MODULE 2  facture, consommation, analyse_facture
 --   MODULE 3  refuge_zone, reservation_refuge
@@ -104,6 +104,21 @@ CREATE TABLE IF NOT EXISTS notification (
     KEY idx_notification_user_lue (id_utilisateur, est_lue),
     CONSTRAINT fk_notification_utilisateur FOREIGN KEY (id_utilisateur)
         REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- tentative_connexion : échecs de connexion (anti force brute, AuthController::login()).
+--   Enregistrés en BASE et non en session : supprimer son cookie ne remet plus le compteur à zéro.
+--   L'e-mail n'est pas stocké en clair (empreinte SHA-256). Les lignes de plus d'un jour sont effacées.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tentative_connexion (
+    id_tentative  INT          NOT NULL AUTO_INCREMENT,
+    email_hash    CHAR(64)     NOT NULL,          -- SHA-256 de l'e-mail saisi (en minuscules)
+    adresse_ip    VARCHAR(45)  NOT NULL,          -- IPv4 ou IPv6
+    date_tentative DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_tentative),
+    KEY idx_tentative_email (email_hash, date_tentative),
+    KEY idx_tentative_ip (adresse_ip, date_tentative)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
