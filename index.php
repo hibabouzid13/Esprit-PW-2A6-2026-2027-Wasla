@@ -90,8 +90,8 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 // CSP : scripts uniquement depuis nos fichiers .js (aucun <script> en ligne, aucun onclick="…"),
 // aucun plugin (<object>, <embed>), connexions fetch() vers notre serveur seulement
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
-// Fonctions du navigateur : seule la géolocalisation est utile (carte des refuges, module 3)
-header('Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()');
+// Fonctions du navigateur : caméra (reconnaissance faciale) et géolocalisation (carte des refuges) pour notre site seulement
+header('Permissions-Policy: camera=(self), microphone=(), geolocation=(self), payment=(), usb=()');
 header('Cross-Origin-Opener-Policy: same-origin');            // une autre fenêtre ne peut pas manipuler la nôtre
 header('X-Permitted-Cross-Domain-Policies: none');
 header_remove('X-Powered-By');                                // ne pas annoncer la version de PHP

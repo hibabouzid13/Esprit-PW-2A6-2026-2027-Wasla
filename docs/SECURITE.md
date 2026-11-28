@@ -77,6 +77,19 @@ JavaScript **et** PHP de chaque formulaire, sans validation HTML5. Et les protec
 | CSP durcie : `script-src 'self'`, `connect-src 'self'`, `object-src 'none'` | Pas de script ni de `fetch()` vers un autre site, pas de plugin | `index.php` |
 | Cookie `Secure` et HSTS activés automatiquement quand le site est en HTTPS | Le cookie de session ne circule jamais en clair | `index.php` |
 
+### Reconnaissance faciale (branche `commun-reconnaissance-faciale`)
+
+| Protection | Pourquoi | Où |
+|---|---|---|
+| Le visage est analysé **dans le navigateur** (face-api.js, servi par notre site) ; seul un descripteur de 128 nombres est envoyé ; **aucune photo** n'est stockée | Données biométriques réduites au minimum | `assets/js/visage.js`, table `visage_utilisateur` |
+| La **comparaison se fait sur le serveur** (distance < 0,5), jamais dans le navigateur | Le navigateur pourrait être modifié pour répondre « reconnu » | `AuthController::loginVisage()` |
+| Activation **avec le mot de passe** ; désactivation efface le descripteur | Une session laissée ouverte ne permet pas d'enregistrer un autre visage | `VisageController::enregistrer()` |
+| Même blocage anti force brute que le mot de passe, même message générique | Ne révèle pas si l'e-mail existe ni si le visage est activé | `AuthController` |
+| Caméra autorisée pour notre site seulement (`Permissions-Policy: camera=(self)`) | Aucun site intégré ne peut l'ouvrir | `index.php` |
+
+**Limite :** sans détection du vivant, une photo nette de la personne peut tromper la reconnaissance.
+C'est pourquoi elle est facultative et le mot de passe reste toujours disponible.
+
 ---
 
 ## 3. Tests à montrer pendant la validation

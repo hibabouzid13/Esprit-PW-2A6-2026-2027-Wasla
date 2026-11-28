@@ -371,6 +371,65 @@ class AuthController extends Controller
             return ['form' => "Votre compte est suspendu. Contactez l'administration de WASLA."];
         }
 
+        $this->ouvrirSession($user, $emailHash);
+        return [];
+    }
+
+    /**
+     * Connexion par reconnaissance faciale : e-mail + descripteur du visage (calculé par face-api.js).
+     * Mêmes protections que login() : jeton CSRF, blocage après plusieurs échecs (compteur commun
+     * avec le mot de passe), message générique, compte actif, nouvel identifiant de session.
+     *
+     * @param array<string, mixed> $post  email, descripteur (JSON de 128 nombres)
+     * @return array<string, string> erreurs (vide = succès)
+     */
+    public function loginVisage(array $post): array
+    {
+        if (!self::verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['form' => 'Jeton de sécurité invalide ou expiré. Rechargez la page.'];
+        }
+        $illisibles = self::illisibles($post, ['email']);
+        if ($illisibles !== []) {
+            return $illisibles;
+        }
+        $errors = $this->validate($post, ['email' => 'required|email']);
+        if ($errors !== []) {
+            if (trim((string) ($post['email'] ?? '')) === '') {
+                $errors['email'] = 'Saisissez votre adresse e-mail, puis regardez la caméra.';
+            }
+            return $errors;
+        }
+        $descripteur = VisageController::lireDescripteur($post['descripteur'] ?? null);
+        if ($descripteur === null) {
+            return ['form' => 'Aucun visage exploitable. Placez-vous bien en face de la caméra et réessayez.'];
+        }
+
+        $emailHash = hash('sha256', mb_strtolower(trim((string) $post['email'])));
+        $attente = $this->secondesDeBlocage($emailHash);
+        if ($attente > 0) {
+            $minutes = (int) ceil($attente / 60);
+            return ['form' => 'Trop de tentatives. Réessayez dans ' . ($attente < 60 ? $attente . ' secondes' : $minutes . ' minute' . ($minutes > 1 ? 's' : '')) . '.'];
+        }
+
+        $user = $this->findByEmail((string) $post['email']);
+        $enregistre = $user !== null ? (new VisageController())->descripteurDe($user->getIdUtilisateur()) : null;
+
+        // Message générique : on ne révèle ni si l'e-mail existe, ni si la reconnaissance faciale est activée
+        if ($enregistre === null || VisageController::distance($descripteur, $enregistre) > VisageController::SEUIL) {
+            $this->noterEchec($emailHash);
+            return ['form' => 'Visage non reconnu pour cette adresse e-mail. Réessayez ou utilisez votre mot de passe.'];
+        }
+        if ($user->getStatutCompte() !== 'actif') {
+            return ['form' => "Votre compte est suspendu. Contactez l'administration de WASLA."];
+        }
+
+        $this->ouvrirSession($user, $emailHash);
+        return [];
+    }
+
+    /** Connexion réussie (mot de passe ou visage) : session neuve et informations du compte. */
+    private function ouvrirSession(UserModel $user, string $emailHash): void
+    {
         // Nouvel identifiant de session : protection contre la fixation de session
         session_regenerate_id(true);
         unset($_SESSION['login_attempts'], $_SESSION['login_locked_until']);
@@ -386,7 +445,6 @@ class AuthController extends Controller
         $stmt->execute(['id' => $user->getIdUtilisateur()]);
 
         self::$loaded = false; // currentUser() relira le compte
-        return [];
     }
 
     // ==============================================================

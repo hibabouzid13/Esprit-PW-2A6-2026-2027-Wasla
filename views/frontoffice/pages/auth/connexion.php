@@ -49,6 +49,24 @@ $brandText  = 'Connectez-vous pour suivre vos factures, recevoir des alertes per
               <button class="btn btn--primary btn--block btn--lg" type="submit" data-loading="Connexion…">Se connecter</button>
             </form>
 
+            <!-- Reconnaissance faciale : assets/js/visage.js (face-api.js) → ?action=connexion-visage -->
+            <div data-face="login"
+                 data-faceapi="<?= e(asset('vendor/face-api/face-api.js')) ?>"
+                 data-models="views/frontoffice/assets/vendor/face-api/model"
+                 data-action="<?= e(url('connexion-visage')) ?>">
+              <p class="face-or">ou</p>
+              <button class="btn btn--outline btn--block" type="button" data-face-start><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> Se connecter avec mon visage</button>
+              <div class="face-panel" data-face-panel hidden>
+                <div class="face-video" data-face-frame><video data-face-video autoplay muted playsinline></video></div>
+                <div class="face-progress" aria-hidden="true"><span data-face-progress></span></div>
+                <p class="face-status" data-face-status role="status" aria-live="polite"></p>
+                <div class="face-actions">
+                  <button class="btn btn--ghost btn--sm" type="button" data-face-cancel>Annuler</button>
+                </div>
+                <p class="face-note">Saisissez votre adresse e-mail ci-dessus, puis regardez la caméra. À activer d'abord dans « Mon espace ».</p>
+              </div>
+            </div>
+
             <p class="login-alt">Pas encore de compte ? <a href="<?= url('inscription') ?>">Créer un compte</a></p>
           </div>
         </section>
@@ -60,4 +78,6 @@ $content     = ob_get_clean();
 $title       = 'Connexion — WASLA';
 $description = 'Connectez-vous à votre espace WASLA.';
 $currentPage = 'connexion';
+$pageCss     = ['pages', 'visage'];
+$pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/pages.js', 'js/visage.js'];
 require __DIR__ . '/../../layout.php';
