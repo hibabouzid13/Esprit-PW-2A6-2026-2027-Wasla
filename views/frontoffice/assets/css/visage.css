@@ -1,0 +1,154 @@
+/* ============================================================
+   WASLA — Reconnaissance faciale (connexion + Mon espace)
+   Utilisé par assets/js/visage.js. Couleurs : tokens.css (clair et sombre).
+   ============================================================ */
+
+.face-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.face-or::before,
+.face-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.face-panel {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card, 16px);
+  background: var(--color-surface-muted);
+}
+
+.face-panel[hidden] {
+  display: none;
+}
+
+.face-video {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  width: min(100%, 360px);
+  margin: 0 auto;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--color-navy-deep);
+}
+
+.face-video[hidden],
+.face-progress[hidden] {
+  display: none;
+}
+
+.face-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);   /* effet miroir : plus naturel pour se placer */
+}
+
+/* Ovale de cadrage */
+.face-video::after {
+  content: "";
+  position: absolute;
+  inset: 12% 24%;
+  border: 3px dashed rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: border-color 0.2s ease;
+}
+
+.face-video.is-detected::after {
+  border-style: solid;
+  border-color: var(--color-energy-green);
+}
+
+.face-progress {
+  height: 6px;
+  width: min(100%, 360px);
+  margin: 12px auto 0;
+  border-radius: 99px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.face-progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--color-energy-green);
+  transition: width 0.25s ease;
+}
+
+.face-status {
+  margin-top: 10px;
+  text-align: center;
+  color: var(--color-text);
+  font-size: 14px;
+  min-height: 1.4em;
+}
+
+.face-status.is-error {
+  color: var(--color-outage);
+}
+
+.face-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.face-note {
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* Carte « Reconnaissance faciale » de Mon espace */
+.face-card {
+  margin-top: 24px;
+  padding: 20px;
+}
+
+.face-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.face-card__head h2 {
+  color: var(--color-heading);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.face-card__head p {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.face-card .field {
+  max-width: 360px;
+  margin: 14px auto 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face-progress span,
+  .face-video::after {
+    transition: none;
+  }
+}

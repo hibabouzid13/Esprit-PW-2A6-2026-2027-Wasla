@@ -1,7 +1,8 @@
 <?php
 /**
  * Vue « Mon espace » — Front Office (tout utilisateur connecté).
- * Variable reçue : $user (UserModel).
+ * Variables reçues : $user (UserModel), $visageDisponible (table visage_utilisateur présente),
+ *                    $visageActif (reconnaissance faciale activée pour ce compte).
  * La modification du profil est ajoutée par chaque module pour ses propres rôles.
  */
 ob_start();
@@ -108,6 +109,50 @@ $isAdmin = AuthController::isBackOffice($user);
               <p>Demandez de l'aide à un bénévole, un fournisseur ou un propriétaire solaire.</p>
             </a>
           </div>
+
+<?php if ($visageDisponible): ?>
+          <!-- Reconnaissance faciale : assets/js/visage.js (face-api.js), VisageController -->
+          <section class="card face-card" aria-labelledby="face-title" data-face="enroll"
+                   data-faceapi="<?= e(asset('vendor/face-api/face-api.js')) ?>"
+                   data-models="views/frontoffice/assets/vendor/face-api/model"
+                   data-action="<?= e(url('visage-enregistrer')) ?>">
+            <div class="face-card__head">
+              <div>
+                <h2 id="face-title">Connexion par reconnaissance faciale</h2>
+                <p><?= $visageActif
+                    ? 'Activée : vous pouvez vous connecter en regardant la caméra.'
+                    : 'Connectez-vous en regardant la caméra, sans taper votre mot de passe.' ?></p>
+              </div>
+              <span class="chip"><?= $visageActif ? 'Activée' : 'Désactivée' ?></span>
+            </div>
+            <div class="face-actions">
+              <button class="btn btn--primary" type="button" data-face-start><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> <?= $visageActif ? 'Mettre à jour mon visage' : 'Activer' ?></button>
+<?php if ($visageActif): ?>
+              <form method="post" action="<?= url('visage-supprimer') ?>">
+                <?= csrfField() ?>
+                <button class="btn btn--outline" type="submit">Désactiver et effacer mon visage</button>
+              </form>
+<?php endif; ?>
+            </div>
+
+            <div class="face-panel" data-face-panel hidden>
+              <?= csrfField() ?>
+              <div class="face-video" data-face-frame><video data-face-video autoplay muted playsinline></video></div>
+              <div class="face-progress" aria-hidden="true"><span data-face-progress></span></div>
+              <p class="face-status" data-face-status role="status" aria-live="polite"></p>
+              <div class="field">
+                <label for="face-password">Confirmez avec votre mot de passe</label>
+                <input class="input" id="face-password" type="password" autocomplete="current-password" data-face-password>
+                <p class="field__error" data-face-error-password></p>
+              </div>
+              <div class="face-actions">
+                <button class="btn btn--primary" type="button" data-face-save disabled>Enregistrer mon visage</button>
+                <button class="btn btn--ghost" type="button" data-face-cancel>Annuler</button>
+              </div>
+              <p class="face-note">Aucune photo n'est enregistrée : seuls 128 nombres qui résument votre visage sont gardés. Votre mot de passe reste toujours utilisable.</p>
+            </div>
+          </section>
+<?php endif; ?>
         </div>
       </div>
     </section>
@@ -117,4 +162,6 @@ $content     = ob_get_clean();
 $title       = 'Mon espace — WASLA';
 $description = 'Votre espace personnel WASLA.';
 $currentPage = 'mon-compte';
+$pageCss     = ['pages', 'visage'];
+$pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/pages.js', 'js/visage.js'];
 require __DIR__ . '/../../layout.php';
