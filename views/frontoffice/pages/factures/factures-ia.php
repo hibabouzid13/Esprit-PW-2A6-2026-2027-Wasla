@@ -8,7 +8,8 @@
  * Toutes les factures viennent de la base de données. Elles sont passées au JavaScript
  * (assets/js/services/factures.js) dans l'attribut data-bills, en JSON échappé par e() :
  * aucun script en ligne (CSP). Indicateurs, graphiques, constats de Wasel, analyse et assistant
- * sont calculés à partir de ces factures ; l'analyse et l'assistant restent des règles automatiques (simulation).
+ * sont calculés à partir de ces factures ; l'analyse reste à base de règles. L'assistant Wasel est un vrai
+ * chatbot : factures.js envoie la question à ?action=wasel-chat (WaselController → Google Gemini).
  * La fenêtre « Ajouter une facture » reprend le parcours guidé du formulaire (partials/form-fields.php) :
  * mêmes contrôles que le CRUD (validation.js + factures-crud.js, puis FactureController::create() en PHP).
  */
@@ -167,15 +168,16 @@ $prenom = $user->getPrenom();
               <span class="bill-chat__avatar"><svg aria-hidden="true" focusable="false"><use href="#bill-wasel"/></svg></span>
               <div>
                 <h2>Wasel · Assistant WASLA</h2>
-                <p>Démonstration · réponses calculées à partir de vos factures enregistrées</p>
+                <p>IA Gemini · répond en derja tunisienne, en français ou en anglais, à partir de vos factures</p>
               </div>
               <button class="bill-text-btn" type="button" data-chat-clear>Effacer la conversation</button>
             </div>
             <div class="bill-chat__log" data-chat-log aria-live="polite" aria-label="Conversation avec Wasel"></div>
             <div class="bill-chips" data-chat-suggestions aria-label="Questions suggérées"></div>
-            <form class="bill-chat__form" data-chat-form>
+            <form class="bill-chat__form" data-chat-form data-chat-action="<?= e(url('wasel-chat')) ?>">
+              <?= csrfField() ?>
               <label class="sr-only" for="chat-input">Votre question</label>
-              <input class="input" id="chat-input" name="q" autocomplete="off" placeholder="Posez une question sur vos factures…">
+              <input class="input" id="chat-input" name="q" autocomplete="off" placeholder="Posez une question… / Es2el Wasel… / Ask Wasel…">
               <button class="bill-btn bill-btn--glow" type="submit" aria-label="Envoyer"><span data-icon="send"></span></button>
             </form>
           </article>

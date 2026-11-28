@@ -58,6 +58,22 @@ return [
         exit;
     },
 
+    // Wasel, le chatbot de Factures & IA (fetch, réponse JSON) : WaselController appelle Google Gemini
+    // côté serveur avec les factures du citoyen connecté. Jeton CSRF vérifié par index.php.
+    'wasel-chat' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Méthode non autorisée.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $reponse = (new WaselController())->repondre(AuthController::currentUser(), $_POST['message'] ?? '', $_POST['history'] ?? '[]');
+        echo json_encode($reponse, JSON_UNESCAPED_UNICODE);
+        exit;
+    },
+
     // =================================================================
     // CRUD FACTURE — Front Office (le citoyen gère SES factures)
     // =================================================================
