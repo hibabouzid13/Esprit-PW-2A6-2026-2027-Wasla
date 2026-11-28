@@ -11,3 +11,6 @@ vendor/
 # Journaux et fichiers temporaires
 *.log
 *.tmp
+
+# Secrets locaux (clé API de Wasel / Gemini)
+config/wasel.local.php
