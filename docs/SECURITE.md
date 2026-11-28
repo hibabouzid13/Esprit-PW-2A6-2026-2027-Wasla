@@ -58,11 +58,24 @@ d'accès : `AuthController::requireRole(AuthController::BACKOFFICE_ROLES)` sur c
 | 7.2 Injection SQL | Requêtes préparées uniquement | tous les contrôleurs |
 | 7.3 XSS | `e()` = `htmlspecialchars(…, ENT_QUOTES, 'UTF-8')` sur chaque sortie + validation des entrées | vues, `config/helpers.php` |
 | 7.4 CSRF | Jeton par session (`random_bytes(32)`), champ caché `csrfField()`, vérifié avec `hash_equals()` dans `register()` / `login()` **et** pour tout POST dans `index.php` | `AuthController`, `index.php` |
-| 7.5 En-têtes HTTP | `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Content-Security-Policy` | `index.php` (bloc 3) |
+| 7.5 En-têtes HTTP | `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Content-Security-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` ; `X-Powered-By` retiré | `index.php` (bloc 3) |
 
-**En plus du workshop :** blocage de 60 s après 5 mots de passe erronés ; un compte suspendu ou supprimé
-est déconnecté à la requête suivante ; la déconnexion se fait par un formulaire POST avec jeton (un simple lien
-pourrait être déclenché par un autre site) ; validation JavaScript **et** PHP de chaque formulaire, sans validation HTML5.
+**En plus du workshop :** un compte suspendu ou supprimé est déconnecté à la requête suivante ; la déconnexion se
+fait par un formulaire POST avec jeton (un simple lien pourrait être déclenché par un autre site) ; validation
+JavaScript **et** PHP de chaque formulaire, sans validation HTML5. Et les protections ci-dessous.
+
+### Renforcements (branche `commun-securite`)
+
+| Protection | Pourquoi | Où |
+|---|---|---|
+| **Anti force brute en base** : 5 échecs par e-mail ou 20 par adresse IP en 15 min → connexion refusée 15 min, même avec le bon mot de passe | L'ancien compteur était en session : il suffisait de supprimer son cookie pour réessayer à l'infini | table `tentative_connexion`, `AuthController::login()` |
+| L'e-mail des tentatives est stocké en **empreinte SHA-256**, jamais en clair ; lignes de plus d'un jour effacées | Ne pas garder de données personnelles inutiles | `AuthController::noterEchec()` |
+| L'IP vient de `REMOTE_ADDR` uniquement, jamais de `X-Forwarded-For` | Cet en-tête est inventé librement par le client : il permettrait de contourner le blocage | `AuthController::adresseIp()` |
+| **Erreurs PHP masquées** (`display_errors = 0`, constante `WASLA_DEBUG`) ; page 500 neutre ; détail dans le journal PHP | Un message d'erreur révèle chemins, requêtes SQL et versions à un attaquant | `index.php` (bloc 0) |
+| **Utilisateur MySQL dédié** `wasla_app` : SELECT / INSERT / UPDATE / DELETE sur `wasla` seulement | Moindre privilège : une faille ne donne plus les droits de `root` (DROP, autres bases, comptes) | `database/utilisateur-mysql.sql`, `config/database.local.php` (ignoré par Git) |
+| `Permissions-Policy` : caméra, micro, paiement, USB interdits ; géolocalisation pour notre site seulement | Un script injecté ne peut pas ouvrir la caméra ou le micro | `index.php` |
+| CSP durcie : `script-src 'self'`, `connect-src 'self'`, `object-src 'none'` | Pas de script ni de `fetch()` vers un autre site, pas de plugin | `index.php` |
+| Cookie `Secure` et HSTS activés automatiquement quand le site est en HTTPS | Le cookie de session ne circule jamais en clair | `index.php` |
 
 ---
 
@@ -82,7 +95,9 @@ pourrait être déclenché par un autre site) ; validation JavaScript **et** PHP
 | Injection SQL (7.2) | E-mail : `' OR '1'='1` | Connexion refusée |
 | XSS (7.3) | Insérer un nom `<script>alert('test')</script>` dans phpMyAdmin, puis ouvrir *Mon espace* | Le texte s'affiche tel quel, aucune fenêtre |
 | CSRF (7.4) | F12 → modifier la valeur du champ caché `csrf_token`, puis envoyer | « Jeton de sécurité invalide ou expiré. » |
-| En-têtes (7.5) | F12 → Réseau → la page → En-têtes de réponse | Les 4 en-têtes de sécurité sont présents |
+| En-têtes (7.5) | F12 → Réseau → la page → En-têtes de réponse | `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options`… présents ; pas de `X-Powered-By` |
+| Force brute | 5 mauvais mots de passe pour le même e-mail, puis supprimer le cookie `PHPSESSID` et réessayer | « Trop de tentatives. Réessayez dans 15 minutes. » (le blocage est en base) ; phpMyAdmin → `tentative_connexion` |
+| Moindre privilège | phpMyAdmin → Comptes utilisateurs → `wasla_app` | Droits SELECT, INSERT, UPDATE, DELETE sur `wasla` uniquement |
 | Expiration (5.5) | Rester 30 min sans activité, puis cliquer | « Votre session a expiré… » et renvoi vers la connexion |
 
 Compte piégé pour le test XSS (onglet SQL de phpMyAdmin ; mot de passe `Citoyen@2026`) :

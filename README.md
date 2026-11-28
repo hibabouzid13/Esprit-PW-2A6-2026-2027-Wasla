@@ -150,8 +150,8 @@ Web Technologies Project — 2A6 | 2026–2027
    ```
 
 2. Start Apache and MySQL.
-3. In **phpMyAdmin**, create the `wasla` database (`utf8mb4_unicode_ci`), then in the **SQL** tab paste the whole `database/wasla.sql` file and run it. This single file creates the 18 tables of the 4 modules and the demo data.
-4. If your MySQL server has a password, set it in `config/database.php` (`DB_PASS`).
+3. In **phpMyAdmin**, create the `wasla` database (`utf8mb4_unicode_ci`), then in the **SQL** tab paste the whole `database/wasla.sql` file and run it. This single file creates the 19 tables of the 4 modules and the demo data.
+4. If your MySQL server has a password, or to use the limited `wasla_app` user (`database/utilisateur-mysql.sql`), create `config/database.local.php` (ignored by Git): `<?php return ['user' => 'wasla_app', 'pass' => '...'];`
 5. Open `http://localhost/Esprit-PW-2A6-2026-2027-Wasla/index.php`.
 
 ### Demo accounts
