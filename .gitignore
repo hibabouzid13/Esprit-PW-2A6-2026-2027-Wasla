@@ -16,3 +16,6 @@ vendor/
 config/wasel.local.php
 # Identifiants MySQL locaux (utilisateur dédié wasla_app)
 config/database.local.php
+
+# Bibliothèque face-api.js servie par le site (reconnaissance faciale) : à versionner
+!views/frontoffice/assets/vendor/
