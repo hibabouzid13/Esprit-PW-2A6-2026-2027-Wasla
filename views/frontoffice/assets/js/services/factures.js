@@ -11,8 +11,8 @@
      CRUD), puis envoyée en POST (jeton CSRF) à facture-ajouter-json,
      qui refait tous les contrôles en PHP.
    - Suppression : formulaire POST + jeton CSRF vers facture-supprimer.
-   - L'« IA » (analyse, Wasel) est simulée par des règles explicites ;
-     la conversation n'est pas enregistrée.
+   - L'analyse est faite par des règles explicites. Wasel est un vrai
+     chatbot (Google Gemini, via PHP) ; la conversation n'est pas enregistrée.
    - Aucun attribut style : hauteurs et largeurs calculées posées en JavaScript.
    ============================================================ */
 (function () {
@@ -735,17 +735,67 @@
     S.hydrate(holder);
   }
 
-  /* ---------- Wasel, l'assistant (simulé, conversation non enregistrée) ---------- */
+  /* ---------- Wasel, le chatbot (Google Gemini via ?action=wasel-chat, conversation non enregistrée) ----------
+     La question part en POST + jeton CSRF ; PHP (WaselController) ajoute les factures lues en base et
+     appelle Gemini. Si l'IA est indisponible (pas de clé, pas d'Internet, quota), Wasel répond avec les
+     règles automatiques ci-dessous (answer) et le signale. */
 
   const log = $("[data-chat-log]");
+  const chatForm = $("[data-chat-form]");
   const suggestions = [
     "Pourquoi ma facture a-t-elle augmenté ?",
     "Comment réduire ma consommation ?",
-    "Quels appareils peuvent expliquer cette augmentation ?",
-    "Comment interpréter cette facture ?",
+    "Kifech nna9es fel facture mta3 edhaw ?",
     "Ai-je une fuite d'eau ?",
-    "Quelles factures dois-je payer ?"
+    "Which bills do I still have to pay?",
+    "Quels appareils consomment le plus ?"
   ];
+
+  /* Réponse de l'IA : texte brut ÉCHAPPÉ, puis seulement **gras**, listes « - » et paragraphes. */
+  function formatReply(text) {
+    const inline = (line) => S.esc(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    const blocks = [];
+    let list = null;
+    String(text).split(/\r?\n/).forEach((raw) => {
+      const line = raw.trim();
+      const item = line.match(/^[-*•]\s+(.*)$/);
+      if (item) {
+        if (!list) blocks.push((list = []));
+        list.push(`<li dir="auto">${inline(item[1])}</li>`);
+        return;
+      }
+      list = null;
+      if (line) blocks.push(`<p dir="auto">${inline(line)}</p>`);
+    });
+    return blocks.map((b) => (Array.isArray(b) ? `<ul>${b.join("")}</ul>` : b)).join("");
+  }
+
+  /* Historique envoyé à l'IA : seulement les échanges réellement passés par Gemini. */
+  function historyForAi() {
+    return state.chat
+      .filter((m) => m.text && (m.role === "user" || m.ai))
+      .slice(-12)
+      .map((m) => ({ role: m.role === "user" ? "user" : "model", text: m.text }));
+  }
+
+  async function askAi(text) {
+    const data = new FormData();
+    data.append("csrf_token", chatForm.querySelector('[name="csrf_token"]').value);
+    data.append("message", text);
+    data.append("history", JSON.stringify(historyForAi().slice(0, -1)));   // sans la question en cours
+    try {
+      const response = await fetch(chatForm.dataset.chatAction, {
+        method: "POST",
+        body: data,
+        credentials: "same-origin",
+        headers: { Accept: "application/json" }
+      });
+      return await response.json();
+    } catch (error) {
+      // Session expirée (redirection vers la connexion), réseau coupé… : mode hors ligne
+      return { ok: false, offline: true, error: "Wasel ne peut pas joindre le serveur." };
+    }
+  }
 
   function answer(question) {
     const q = question.toLowerCase();
@@ -792,7 +842,7 @@
   function messageHtml(msg) {
     return `<div class="bill-msg bill-msg--${msg.role}">
       ${msg.role === "bot" ? avatar : ""}
-      <div class="bill-msg__bubble">${msg.role === "user" ? `<p>${S.esc(msg.text)}</p>` : msg.html}<span class="bill-msg__time">${S.fmt.time(msg.date)}${msg.role === "bot" ? " · réponse simulée" : ""}</span></div>
+      <div class="bill-msg__bubble">${msg.role === "user" ? `<p dir="auto">${S.esc(msg.text)}</p>` : msg.html}<span class="bill-msg__time">${S.fmt.time(msg.date)}${msg.role === "bot" && msg.offline ? " · réponse automatique (IA indisponible)" : ""}${msg.role === "bot" && msg.ai ? " · IA Gemini" : ""}</span></div>
     </div>`;
   }
 
@@ -803,9 +853,12 @@
     log.scrollTop = log.scrollHeight;
   }
 
-  function ask(question) {
-    const text = question.trim().slice(0, 300);
-    if (!text) return;
+  let busy = false;
+
+  async function ask(question) {
+    const text = question.trim().slice(0, 500);
+    if (!text || busy) return;
+    busy = true;
     state.chat.push({ role: "user", text, date: new Date().toISOString() });
     renderChat();
     const typing = document.createElement("div");
@@ -813,11 +866,20 @@
     typing.innerHTML = `${avatar}<div class="bill-msg__bubble"><span class="bill-typing" role="status" aria-label="Wasel rédige une réponse"><span></span><span></span><span></span></span></div>`;
     log.appendChild(typing);
     log.scrollTop = log.scrollHeight;
-    setTimeout(() => {
-      state.chat.push({ role: "bot", html: answer(text), date: new Date().toISOString() });
-      state.chat = state.chat.slice(-40);
-      renderChat();
-    }, 600);
+
+    const result = await askAi(text);
+    const date = new Date().toISOString();
+    if (result && result.ok) {
+      state.chat.push({ role: "bot", ai: true, text: result.reply, html: formatReply(result.reply), date });
+    } else if (result && result.offline) {
+      // IA indisponible : réponse des règles automatiques, avec la raison
+      state.chat.push({ role: "bot", offline: true, html: answer(text) + `<p class="field__hint">${S.esc(result.error || "")}</p>`, date });
+    } else {
+      state.chat.push({ role: "bot", html: `<p>${S.esc((result && result.error) || "Wasel n'a pas pu répondre. Réessayez.")}</p>`, date });
+    }
+    state.chat = state.chat.slice(-40);
+    busy = false;
+    renderChat();
   }
 
   $("[data-chat-suggestions]").innerHTML = suggestions.map((s) => `<button type="button" data-ask>${S.esc(s)}</button>`).join("");
@@ -825,7 +887,7 @@
     const chip = event.target.closest("[data-ask]");
     if (chip) ask(chip.textContent);
   });
-  $("[data-chat-form]").addEventListener("submit", (event) => {
+  chatForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const input = $("#chat-input");
     if (!input.value.trim()) {
