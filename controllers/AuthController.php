@@ -23,9 +23,15 @@ class AuthController extends Controller
     /** Rôles qui ont accès au Back Office. */
     public const BACKOFFICE_ROLES = ['admin', 'steg', 'sonede'];
 
-    /** Anti force brute : nombre d'essais et durée du blocage (secondes). */
+    /**
+     * Anti force brute (table tentative_connexion) : au plus 5 échecs par e-mail et 20 par adresse IP
+     * sur 15 minutes. Au-delà, la connexion est refusée jusqu'à la fin de la fenêtre, même avec le bon
+     * mot de passe. Si la table n'existe pas encore (base pas réimportée), repli sur la session.
+     */
     private const MAX_LOGIN_ATTEMPTS = 5;
-    private const LOCK_SECONDS = 60;
+    private const MAX_LOGIN_ATTEMPTS_IP = 20;
+    private const LOGIN_WINDOW = 900;
+    private const LOCK_SECONDS = 60;   // repli en session uniquement
 
     private const EMAIL_EN_DOUBLE = 'Un compte existe déjà avec cette adresse e-mail.';
 
@@ -329,12 +335,6 @@ class AuthController extends Controller
             return ['form' => 'Jeton de sécurité invalide ou expiré. Veuillez réessayer.'];
         }
 
-        // Anti force brute : blocage temporaire après plusieurs échecs
-        $lockedUntil = (int) ($_SESSION['login_locked_until'] ?? 0);
-        if ($lockedUntil > time()) {
-            return ['form' => 'Trop de tentatives. Réessayez dans ' . ($lockedUntil - time()) . ' secondes.'];
-        }
-
         $illisibles = self::illisibles($post, ['email', 'password']);
         if ($illisibles !== []) {
             return $illisibles;
@@ -350,15 +350,20 @@ class AuthController extends Controller
             return $errors;
         }
 
+        // Anti force brute : blocage temporaire après plusieurs échecs (par e-mail ET par adresse IP).
+        // Vérifié AVANT le mot de passe : même le bon mot de passe est refusé pendant le blocage.
+        $emailHash = hash('sha256', mb_strtolower(trim((string) $post['email'])));
+        $attente = $this->secondesDeBlocage($emailHash);
+        if ($attente > 0) {
+            $minutes = (int) ceil($attente / 60);
+            return ['form' => 'Trop de tentatives. Réessayez dans ' . ($attente < 60 ? $attente . ' secondes' : $minutes . ' minute' . ($minutes > 1 ? 's' : '')) . '.'];
+        }
+
         $user = $this->findByEmail((string) $post['email']);
 
         // Message volontairement générique : on ne révèle jamais si l'e-mail existe
         if ($user === null || !password_verify((string) $post['password'], $user->getMotDePasse())) {
-            $_SESSION['login_attempts'] = (int) ($_SESSION['login_attempts'] ?? 0) + 1;
-            if ($_SESSION['login_attempts'] >= self::MAX_LOGIN_ATTEMPTS) {
-                $_SESSION['login_locked_until'] = time() + self::LOCK_SECONDS;
-                $_SESSION['login_attempts'] = 0;
-            }
+            $this->noterEchec($emailHash);
             return ['form' => 'Adresse e-mail ou mot de passe incorrect.'];
         }
 
@@ -369,6 +374,7 @@ class AuthController extends Controller
         // Nouvel identifiant de session : protection contre la fixation de session
         session_regenerate_id(true);
         unset($_SESSION['login_attempts'], $_SESSION['login_locked_until']);
+        $this->effacerEchecs($emailHash);
         $_SESSION['user_id'] = $user->getIdUtilisateur();
         $_SESSION['prenom'] = $user->getPrenom();
         $_SESSION['role'] = $user->getRole();
@@ -381,6 +387,77 @@ class AuthController extends Controller
 
         self::$loaded = false; // currentUser() relira le compte
         return [];
+    }
+
+    // ==============================================================
+    // ANTI FORCE BRUTE (table tentative_connexion)
+    // ==============================================================
+
+    /** Adresse IP du visiteur (jamais X-Forwarded-For, que n'importe qui peut inventer). */
+    private static function adresseIp(): string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '0.0.0.0';
+    }
+
+    /**
+     * Secondes restantes avant de pouvoir réessayer (0 = pas de blocage).
+     * Bloqué si 5 échecs pour cet e-mail, ou 20 depuis cette IP, dans les 15 dernières minutes ;
+     * le blocage dure jusqu'à 15 minutes après le 5e (ou 20e) échec le plus récent.
+     */
+    private function secondesDeBlocage(string $emailHash): int
+    {
+        try {
+            $attente = 0;
+            foreach ([['email_hash', $emailHash, self::MAX_LOGIN_ATTEMPTS], ['adresse_ip', self::adresseIp(), self::MAX_LOGIN_ATTEMPTS_IP]] as [$colonne, $valeur, $max]) {
+                // $colonne vient de la liste ci-dessus (jamais de l'utilisateur) ; $valeur et $max sont liés
+                $stmt = $this->db->prepare(
+                    "SELECT UNIX_TIMESTAMP(date_tentative) FROM tentative_connexion
+                     WHERE $colonne = :valeur AND date_tentative > NOW() - INTERVAL :fenetre SECOND
+                     ORDER BY date_tentative DESC LIMIT 1 OFFSET :rang"
+                );
+                $stmt->bindValue(':valeur', $valeur);
+                $stmt->bindValue(':fenetre', self::LOGIN_WINDOW, PDO::PARAM_INT);
+                $stmt->bindValue(':rang', $max - 1, PDO::PARAM_INT);
+                $stmt->execute();
+                $date = $stmt->fetchColumn();
+                if ($date !== false) {
+                    $attente = max($attente, (int) $date + self::LOGIN_WINDOW - time());
+                }
+            }
+            return max(0, $attente);
+        } catch (PDOException $e) {
+            // Table absente (base pas encore réimportée) : ancien blocage en session
+            $lockedUntil = (int) ($_SESSION['login_locked_until'] ?? 0);
+            return max(0, $lockedUntil - time());
+        }
+    }
+
+    private function noterEchec(string $emailHash): void
+    {
+        try {
+            $stmt = $this->db->prepare('INSERT INTO tentative_connexion (email_hash, adresse_ip) VALUES (:email, :ip)');
+            $stmt->execute(['email' => $emailHash, 'ip' => self::adresseIp()]);
+            // Ménage : on ne garde pas les échecs de plus d'un jour
+            $this->db->exec('DELETE FROM tentative_connexion WHERE date_tentative < NOW() - INTERVAL 1 DAY');
+        } catch (PDOException $e) {
+            $_SESSION['login_attempts'] = (int) ($_SESSION['login_attempts'] ?? 0) + 1;
+            if ($_SESSION['login_attempts'] >= self::MAX_LOGIN_ATTEMPTS) {
+                $_SESSION['login_locked_until'] = time() + self::LOCK_SECONDS;
+                $_SESSION['login_attempts'] = 0;
+            }
+        }
+    }
+
+    /** Connexion réussie : les échecs de CET e-mail sont oubliés (ceux de l'IP restent). */
+    private function effacerEchecs(string $emailHash): void
+    {
+        try {
+            $stmt = $this->db->prepare('DELETE FROM tentative_connexion WHERE email_hash = :email');
+            $stmt->execute(['email' => $emailHash]);
+        } catch (PDOException $e) {
+            // table absente : rien à effacer
+        }
     }
 
     public function logout(): void
