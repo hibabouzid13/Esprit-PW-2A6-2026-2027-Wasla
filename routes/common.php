@@ -87,7 +87,66 @@ return [
     'mon-compte' => function (): void {
         AuthController::requireAuth();
         $user = AuthController::currentUser();
+        $visages = new VisageController();
+        $visageDisponible = $visages->disponible();
+        $visageActif = $visageDisponible && $visages->aUnVisage($user->getIdUtilisateur());
         require __DIR__ . '/../views/frontoffice/pages/compte/mon-compte.php';
+    },
+
+    // ---------------- RECONNAISSANCE FACIALE (VisageController + assets/js/visage.js) ----------------
+    // Connexion par le visage (fetch, réponse JSON). Jeton CSRF vérifié par index.php ET par loginVisage().
+    'connexion-visage' => function (): void {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'errors' => ['form' => 'Méthode non autorisée.']], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if (AuthController::currentUser() !== null) {
+            echo json_encode(['ok' => true, 'redirect' => url(AuthController::homeFor(AuthController::currentUser()))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        $errors = (new AuthController())->loginVisage($_POST);
+        if ($errors === []) {
+            $user = AuthController::currentUser();
+            AuthController::flash('success', 'Bienvenue, ' . $user->getPrenom() . ' !');
+            echo json_encode(['ok' => true, 'redirect' => url(AuthController::homeFor($user))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } else {
+            echo json_encode(['ok' => false, 'errors' => $errors], JSON_UNESCAPED_UNICODE);
+        }
+        exit;
+    },
+
+    // Activation (ou remplacement) depuis « Mon espace » : mot de passe + descripteur (fetch, JSON)
+    'visage-enregistrer' => function (): void {
+        AuthController::requireAuth();
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'errors' => ['form' => 'Méthode non autorisée.']], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $errors = (new VisageController())->enregistrer(AuthController::currentUser(), $_POST);
+        if ($errors === []) {
+            AuthController::flash('success', 'Reconnaissance faciale activée. Vous pourrez vous connecter avec votre visage.');
+            echo json_encode(['ok' => true, 'redirect' => url('mon-compte')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } else {
+            echo json_encode(['ok' => false, 'errors' => $errors], JSON_UNESCAPED_UNICODE);
+        }
+        exit;
+    },
+
+    // Désactivation : formulaire POST classique (jeton CSRF vérifié par index.php)
+    'visage-supprimer' => function (): void {
+        AuthController::requireAuth();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $ok = (new VisageController())->supprimer(AuthController::currentUser()->getIdUtilisateur());
+            AuthController::flash($ok ? 'success' : 'info', $ok ? 'Reconnaissance faciale désactivée : votre visage a été effacé.' : 'La reconnaissance faciale n\'était pas activée.');
+        }
+        header('Location: ' . url('mon-compte'));
+        exit;
     },
 
     // ---------------- TABLEAU DE BORD (Back Office : admin, STEG, SONEDE) ----------------

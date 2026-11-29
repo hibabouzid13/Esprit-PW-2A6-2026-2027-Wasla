@@ -14,7 +14,7 @@
 -- Accès depuis PHP : uniquement via PDO (config/database.php → Database::getConnexion()).
 --
 -- Plan :
---   COMMUN    zone, utilisateur, notification, tentative_connexion
+--   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur
 --   MODULE 1  interruption, signalement, confirmation, alerte, lieu_suivi, preference_alerte
 --   MODULE 2  facture, consommation, analyse_facture
 --   MODULE 3  refuge_zone, reservation_refuge
@@ -119,6 +119,20 @@ CREATE TABLE IF NOT EXISTS tentative_connexion (
     PRIMARY KEY (id_tentative),
     KEY idx_tentative_email (email_hash, date_tentative),
     KEY idx_tentative_ip (adresse_ip, date_tentative)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- visage_utilisateur : connexion par reconnaissance faciale (facultative, activée dans « Mon espace »).
+--   On ne stocke JAMAIS de photo : seulement le « descripteur » calculé dans le navigateur par
+--   face-api.js, 128 nombres qui résument le visage (JSON). Supprimé avec le compte (CASCADE).
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS visage_utilisateur (
+    id_utilisateur      INT      NOT NULL,
+    descripteur         TEXT     NOT NULL,          -- JSON : tableau de 128 nombres
+    date_enregistrement DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_utilisateur),
+    CONSTRAINT fk_visage_utilisateur FOREIGN KEY (id_utilisateur)
+        REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
