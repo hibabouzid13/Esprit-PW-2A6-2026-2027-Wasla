@@ -33,17 +33,17 @@ The site includes a **Front Office** (citizens, companies and suppliers) and a *
 
 | Module | Owner | Branch | Content |
 |---|---|---|---|
-| Common | team | `main` | MVC architecture, PDO connection, sign-up / login / logout, sessions, roles, access control, CSRF, FO / BO layouts |
+| Common | team | `main` | MVC architecture, PDO connection, sign-up / login / logout, optional facial recognition login, sessions, roles, access control, CSRF, brute-force protection, FO / BO layouts |
 | 1 — Outages, reports & alerts | Houssem Belhaj | `module1-interruptions` | Outages, reports, alerts, zones — STEG / SONEDE sub-admin accounts |
-| 2 — Bill & consumption analysis | Hiba Bouzid | `module2-factures` | Bills, consumption, analysis — citizen accounts |
+| 2 — Bill & consumption analysis | Hiba Bouzid | `module2-factures` | Bills, consumption, analysis, Wasel AI chatbot (Gemini: Tunisian, French, English) — citizen accounts |
 | 3 — Refuge Zones | Louay Azzabi | `module3-refuges` | Refuge Zones, bookings — company accounts |
 | 4 — Emergency assistance, solar & suppliers | Bechir Hellali | `module4-assistance` | Assistance requests, replies, suppliers — supplier accounts |
 
-**Database.** A single script, `database/wasla.sql`, created by one member and shared by the whole team: 18 tables linked by 34 foreign keys.
+**Database.** A single script, `database/wasla.sql`, created by one member and shared by the whole team: 20 tables linked by 35 foreign keys.
 
 | Part | Tables |
 |---|---|
-| Common | `zone`, `utilisateur`, `notification` |
+| Common | `zone`, `utilisateur`, `notification`, `tentative_connexion`, `visage_utilisateur` |
 | Module 1 | `interruption`, `signalement`, `confirmation`, `alerte`, `lieu_suivi`, `preference_alerte` |
 | Module 2 | `facture`, `consommation`, `analyse_facture` |
 | Module 3 | `refuge_zone`, `reservation_refuge` |
