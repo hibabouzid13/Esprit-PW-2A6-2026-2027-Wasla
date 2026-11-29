@@ -1116,6 +1116,18 @@ body[data-page="connexion"] main {
   font-weight: 700;
 }
 
+/* Lien « Mot de passe oublié ? » sous le champ mot de passe */
+.login-forgot {
+  margin-top: 6px;
+  text-align: right;
+  font-size: 12.5px;
+}
+
+.login-forgot a {
+  color: var(--color-network-blue);
+  font-weight: 600;
+}
+
 .login-note {
   margin-top: 16px;
   padding: 10px 12px;

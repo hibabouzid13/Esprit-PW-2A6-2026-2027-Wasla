@@ -90,6 +90,21 @@ JavaScript **et** PHP de chaque formulaire, sans validation HTML5. Et les protec
 **Limite :** sans détection du vivant, une photo nette de la personne peut tromper la reconnaissance.
 C'est pourquoi elle est facultative et le mot de passe reste toujours disponible.
 
+### Mot de passe oublié (branche `commun-mot-de-passe-oublie`)
+
+| Protection | Pourquoi | Où |
+|---|---|---|
+| Réponse **toujours identique** (« si un compte correspond… »), que l'e-mail existe ou non | Impossible de deviner qui est inscrit | `ReinitialisationController::demander()` |
+| Jeton de 64 caractères (`random_bytes(32)`) ; la base ne garde que son **empreinte SHA-256** | Un vol de la base ne donne aucun lien utilisable | table `reinitialisation_mdp` |
+| Lien valable **30 minutes**, **une seule fois** ; un nouveau lien annule l'ancien | Un vieux lien retrouvé dans une boîte mail ne sert plus | `ReinitialisationController` |
+| Au plus **3 demandes par heure** et par compte, 30 s entre deux demandes | Pas d'inondation de la boîte mail de la victime | `ReinitialisationController::demander()` |
+| Lien construit avec `base_url` ou `localhost`, **jamais avec l'en-tête Host** du visiteur | Un attaquant ne peut pas faire pointer le lien vers son propre site | `Mailer::urlDuSite()` |
+| `Referrer-Policy: no-referrer` sur la page du lien | Le jeton de l'adresse n'est transmis à aucun autre site | `routes/common.php` |
+| Mêmes règles de mot de passe qu'à l'inscription, différent de l'ancien ; les autres sessions sont déconnectées | Le compte est vraiment repris en main | `ReinitialisationController::reinitialiser()` |
+| Mot de passe SMTP dans `config/mail.local.php` (ignoré par Git) ; en-têtes de l'e-mail nettoyés | Pas de secret sur GitHub, pas d'injection d'en-têtes | `controllers/Mailer.php` |
+
+Sans configuration SMTP, les e-mails sont enregistrés dans `storage/mails/` (interdit au navigateur, ignoré par Git).
+
 ---
 
 ## 3. Tests à montrer pendant la validation
@@ -111,6 +126,7 @@ C'est pourquoi elle est facultative et le mot de passe reste toujours disponible
 | En-têtes (7.5) | F12 → Réseau → la page → En-têtes de réponse | `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options`… présents ; pas de `X-Powered-By` |
 | Force brute | 5 mauvais mots de passe pour le même e-mail, puis supprimer le cookie `PHPSESSID` et réessayer | « Trop de tentatives. Réessayez dans 15 minutes. » (le blocage est en base) ; phpMyAdmin → `tentative_connexion` |
 | Moindre privilège | phpMyAdmin → Comptes utilisateurs → `wasla_app` | Droits SELECT, INSERT, UPDATE, DELETE sur `wasla` uniquement |
+| Mot de passe oublié | Connexion → « Mot de passe oublié ? » → e-mail inexistant puis existant | Même message dans les deux cas ; l'e-mail reçu contient un lien qui ne marche qu'une fois |
 | Expiration (5.5) | Rester 30 min sans activité, puis cliquer | « Votre session a expiré… » et renvoi vers la connexion |
 
 Compte piégé pour le test XSS (onglet SQL de phpMyAdmin ; mot de passe `Citoyen@2026`) :
