@@ -14,7 +14,7 @@
 -- Accès depuis PHP : uniquement via PDO (config/database.php → Database::getConnexion()).
 --
 -- Plan :
---   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur
+--   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur, reinitialisation_mdp
 --   MODULE 1  interruption, signalement, confirmation, alerte, lieu_suivi, preference_alerte
 --   MODULE 2  facture, consommation, analyse_facture
 --   MODULE 3  refuge_zone, reservation_refuge
@@ -132,6 +132,25 @@ CREATE TABLE IF NOT EXISTS visage_utilisateur (
     date_enregistrement DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_utilisateur),
     CONSTRAINT fk_visage_utilisateur FOREIGN KEY (id_utilisateur)
+        REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- reinitialisation_mdp : « Mot de passe oublié » (ReinitialisationController).
+--   Le lien envoyé par e-mail contient un jeton aléatoire ; la base n'en garde que l'empreinte
+--   SHA-256 (un vol de la base ne donne aucun lien utilisable). Valable 30 minutes, une seule fois.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reinitialisation_mdp (
+    id_reinitialisation INT      NOT NULL AUTO_INCREMENT,
+    id_utilisateur      INT      NOT NULL,
+    jeton_hash          CHAR(64) NOT NULL,          -- SHA-256 du jeton envoyé par e-mail
+    date_creation       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_expiration     DATETIME NOT NULL,
+    date_utilisation    DATETIME NULL,              -- NULL tant que le lien n'a pas servi
+    PRIMARY KEY (id_reinitialisation),
+    UNIQUE KEY uq_reinitialisation_jeton (jeton_hash),
+    KEY idx_reinitialisation_user (id_utilisateur, date_creation),
+    CONSTRAINT fk_reinitialisation_utilisateur FOREIGN KEY (id_utilisateur)
         REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

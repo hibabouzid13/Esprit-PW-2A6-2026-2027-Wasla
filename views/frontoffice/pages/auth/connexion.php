@@ -44,6 +44,7 @@ $brandText  = 'Connectez-vous pour suivre vos factures, recevoir des alertes per
                   </button>
                 </div>
                 <?= fieldError($errors, 'password') ?>
+                <p class="login-forgot"><a href="<?= url('mot-de-passe-oublie') ?>">Mot de passe oublié ?</a></p>
               </div>
 
               <button class="btn btn--primary btn--block btn--lg" type="submit" data-loading="Connexion…">Se connecter</button>

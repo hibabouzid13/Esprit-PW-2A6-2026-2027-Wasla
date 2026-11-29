@@ -72,6 +72,51 @@ return [
         require __DIR__ . '/../views/frontoffice/pages/auth/connexion.php';
     },
 
+    // ---------------- MOT DE PASSE OUBLIÉ (ReinitialisationController + Mailer) ----------------
+    // Étape 1 : saisir son e-mail. Réponse toujours identique (ne révèle pas si le compte existe).
+    'mot-de-passe-oublie' => function (): void {
+        if (($user = AuthController::currentUser()) !== null) {
+            header('Location: ' . url(AuthController::homeFor($user)));
+            exit;
+        }
+        $errors = [];
+        $old = ['email' => ''];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = (new ReinitialisationController())->demander($_POST);
+            $old['email'] = trim(AuthController::texte($_POST['email'] ?? '') ?? '');
+            if ($errors === []) {
+                AuthController::flash('success', ReinitialisationController::MESSAGE_ENVOYE);
+                header('Location: ' . url('mot-de-passe-oublie'));   // PRG : pas de renvoi en rechargeant
+                exit;
+            }
+        }
+        require __DIR__ . '/../views/frontoffice/pages/auth/mot-de-passe-oublie.php';
+    },
+
+    // Étape 2 : lien reçu par e-mail (?jeton=…), valable 30 minutes et une seule fois.
+    'reinitialiser-mot-de-passe' => function (): void {
+        header('Referrer-Policy: no-referrer');   // le jeton de l'adresse n'est jamais transmis à un autre site
+        $ctrl = new ReinitialisationController();
+        $jeton = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['jeton'] ?? '') : ($_GET['jeton'] ?? '');
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $ctrl->reinitialiser($jeton, $_POST);
+            if ($errors === []) {
+                // Toute session ouverte sur ce navigateur est fermée : on se reconnecte avec le nouveau mot de passe
+                if (AuthController::currentUser() !== null) {
+                    (new AuthController())->logout();
+                    session_start();
+                }
+                AuthController::flash('success', 'Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter.');
+                header('Location: ' . url('connexion'));
+                exit;
+            }
+        }
+        $lienValide = $ctrl->lienValide($jeton) !== null;
+        $jeton = $lienValide ? (string) $jeton : '';
+        require __DIR__ . '/../views/frontoffice/pages/auth/reinitialiser-mot-de-passe.php';
+    },
+
     // ---------------- DÉCONNEXION (POST + jeton CSRF) ----------------
     'deconnexion' => function (): void {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {

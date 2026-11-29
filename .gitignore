@@ -19,3 +19,8 @@ config/database.local.php
 
 # Bibliothèque face-api.js servie par le site (reconnaissance faciale) : à versionner
 !views/frontoffice/assets/vendor/
+
+# Configuration e-mail locale (mot de passe d application Gmail)
+config/mail.local.php
+# E-mails enregistrés en développement, fichiers locaux
+storage/
