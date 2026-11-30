@@ -23,6 +23,10 @@ $filtreActif = $filters['q'] !== '' || $filters['statut'] !== '' || $filters['zo
             </div>
           </div>
           <div class="admin-page-head__actions">
+<?php $exportFiltres = array_filter(['q' => $filters['q'], 'statut' => $filters['statut'], 'zone' => $filters['zone'] ?: '', 'tri' => $filters['tri']]); ?>
+            <!-- Export de la liste AFFICHÉE (mêmes recherche, filtres et tri) -->
+            <a class="admin-btn admin-btn--outline" href="<?= url('admin-citoyens-export', ['format' => 'csv'] + $exportFiltres) ?>" title="Liste filtrée, à ouvrir dans Excel"><span data-icon="download"></span> Exporter Excel</a>
+            <a class="admin-btn admin-btn--outline" href="<?= url('admin-citoyens-export', ['format' => 'pdf'] + $exportFiltres) ?>" title="Liste filtrée en PDF"><span data-icon="download"></span> Exporter PDF</a>
             <a class="admin-btn admin-btn--primary" href="<?= url('admin-citoyen-form') ?>"><span data-icon="plus"></span> Ajouter un citoyen</a>
           </div>
         </div>

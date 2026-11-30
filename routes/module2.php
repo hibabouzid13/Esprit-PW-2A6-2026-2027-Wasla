@@ -321,6 +321,23 @@ return [
     // =================================================================
 
     // Liste + recherche / filtres / tri
+    // Export de la liste des citoyens (CSV ou PDF), avec les MÊMES filtres que la liste affichée
+    'admin-citoyens-export' => function (): void {
+        AuthController::requireRole(['admin']);
+        $ctrl = new CitoyenController();
+        $filters = CitoyenController::cleanFilters($_GET);
+        [$entetes, $lignes, $largeurs] = Export::tableauUtilisateurs($ctrl->search($filters), $ctrl->facturesParCitoyen());
+        if (($_GET['format'] ?? '') === 'pdf') {
+            $details = array_filter([
+                $filters['q'] !== '' ? 'recherche « ' . $filters['q'] . ' »' : '',
+                $filters['statut'] !== '' ? 'statut ' . $filters['statut'] : '',
+                $filters['zone'] > 0 ? 'gouvernorat filtré' : '',
+            ]);
+            Export::pdf('citoyens', 'Comptes citoyens', 'Exporté le ' . date('d/m/Y à H:i') . ($details ? ' — ' . implode(', ', $details) : ' — tous les citoyens'), $entetes, $lignes, $largeurs);
+        }
+        Export::csv('citoyens', $entetes, $lignes);
+    },
+
     'admin-citoyens' => function (): void {
         AuthController::requireRole(['admin']);
         $ctrl = new CitoyenController();
