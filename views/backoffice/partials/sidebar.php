@@ -46,7 +46,10 @@ $groups = [
         'icon'  => 'heart-pulse',
         'links' => [
             ['admin-demandes', "Demandes d'assistance", ['admin-demande']],
+            ['admin-prioritaires', 'Personnes prioritaires', ['admin-prioritaire']],
+            ['admin-installations', 'Installations solaires', ['admin-installation']],
             ['admin-fournisseurs', 'Comptes fournisseurs', ['admin-fournisseur-form', 'admin-fournisseur-voir']],
+            ['admin-solidaires', 'Bénévoles et propriétaires', ['admin-solidaire-form', 'admin-solidaire-voir']],
         ],
     ]] : []),
 ];

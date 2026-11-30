@@ -172,6 +172,12 @@ ob_start();
                 <p class="asst-muted"><?= e(roleLabel($user->getRole())) ?> —
 <?php if (in_array($user->getRole(), DemandeAssistanceController::HELPER_ROLES, true)): ?>
                   vous pouvez répondre aux demandes d'aide<?= $user->getRole() === 'proprietaire' ? ' et proposer une recharge sur votre installation solaire' : '' ?>.
+<?php if ($user->getRole() === 'proprietaire'): ?>
+                  <br><a class="text-link" href="<?= url('installations') ?>"><span data-icon="solar-panel"></span> Gérer mes installations</a>
+<?php endif; ?>
+<?php if (isset(CompteSolidaireController::ROLES[$user->getRole()])): ?>
+                  <br><a class="text-link" href="<?= url('mot-de-passe-solidaire') ?>"><span data-icon="lock"></span> Changer mon mot de passe</a>
+<?php endif; ?>
 <?php else: ?>
                   vous pouvez publier des demandes et répondre aux offres d'aide. Les bénévoles, fournisseurs et propriétaires solaires répondent à vos demandes.
 <?php endif; ?>

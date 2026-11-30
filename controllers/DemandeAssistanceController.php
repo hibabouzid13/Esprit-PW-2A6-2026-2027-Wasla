@@ -264,168 +264,6 @@ class DemandeAssistanceController extends Controller
         return [];
     }
 
-    // --------------------------------------------------------------
-    // PRIORITÉ SANTÉ : chaque enregistrement devient une demande d'assistance
-    // (catégorie « sante ») traitée par l'équipe du Back Office.
-    // --------------------------------------------------------------
-
-    private const SANTE_BESOINS = [
-        'dialyse'     => 'Dialyse à domicile',
-        'oxygene'     => 'Oxygénothérapie / concentrateur',
-        'respirateur' => 'Respirateur ou appareil vital électrique',
-        'froid'       => 'Médicaments à conserver au froid',
-        'mobilite'    => 'Mobilité réduite (étage, ascenseur)',
-        'autre'       => 'Autre besoin vital',
-    ];
-    private const SANTE_RESSOURCES = ['eau' => 'Eau', 'electricite' => 'Électricité', 'both' => 'Eau et électricité'];
-    private const SANTE_PRIORITES = ['critique' => 'Critique', 'elevee' => 'Élevée', 'moderee' => 'Modérée'];
-    /** Priorité santé → urgence de la demande d'assistance. */
-    private const SANTE_URGENCES = ['critique' => 'haute', 'elevee' => 'moyenne', 'moderee' => 'faible'];
-    /** Noms du référentiel JS qui diffèrent de la table zone. */
-    private const GOUVERNORAT_ALIAS = ['Manouba' => 'La Manouba', 'El Kef' => 'Le Kef'];
-
-    public static function santeRules(): array
-    {
-        return [
-            'forWhom'        => 'required|in:moi,proche',
-            'firstName'      => 'required|name',
-            'lastName'       => 'required|name',
-            'birthYear'      => 'required|int',
-            'relation'       => 'max:50',
-            'phone'          => 'required|phone',
-            'email'          => 'email',
-            'gov'            => 'required|max:60',
-            'area'           => 'required|min:2|max:60',
-            'address'        => 'required|min:6|max:160',
-            'need'           => 'required|in:' . implode(',', array_keys(self::SANTE_BESOINS)),
-            'sessions'       => 'int',
-            'center'         => 'max:80',
-            'autonomy'       => 'decimal',
-            'device'         => 'max:80',
-            'medication'     => 'max:80',
-            'coldHours'      => 'int',
-            'floor'          => 'int',
-            'lift'           => 'in:oui,non',
-            'otherNeed'      => 'max:100',
-            'resource'       => 'required|in:' . implode(',', array_keys(self::SANTE_RESSOURCES)),
-            'description'    => 'required|min:20|max:600',
-            'priority'       => 'required|in:' . implode(',', array_keys(self::SANTE_PRIORITES)),
-            'caregiverName'  => 'required|max:80',
-            'caregiverPhone' => 'required|phone',
-            'consent'        => 'accepted',
-        ];
-    }
-
-    /**
-     * Enregistre (ou met à jour, si $existing est fourni) un signalement Priorité santé.
-     *
-     * @param array<string, mixed> $post
-     * @return array{errors: array<string, string>, id: int}
-     */
-    public function saveSante(array $post, UserModel $user, ?DemandeAssistanceModel $existing = null): array
-    {
-        if (!in_array($user->getRole(), self::FRONT_ROLES, true)) {
-            return ['errors' => ['form' => "Votre compte ne permet pas d'enregistrer une personne prioritaire."], 'id' => 0];
-        }
-        if ($existing !== null && (!$this->isOwner($existing, $user)
-                || $existing->getCategorie() !== DemandeAssistanceModel::CATEGORIE_SANTE)) {
-            return ['errors' => ['form' => 'Demande introuvable.'], 'id' => 0];
-        }
-        if ($existing !== null && $existing->getStatut() !== 'ouverte') {
-            return ['errors' => ['form' => "Cette demande est déjà traitée par l'équipe : elle ne peut plus être modifiée."], 'id' => 0];
-        }
-
-        $errors = $this->validate($post, self::santeRules());
-        $v = fn (string $k): string => trim((string) ($post[$k] ?? ''));
-        $year = (int) $v('birthYear');
-        if (!isset($errors['birthYear']) && ($year < 1900 || $year > (int) date('Y'))) {
-            $errors['birthYear'] = 'Année de naissance invalide.';
-        }
-        if ($v('forWhom') === 'proche' && $v('relation') === '') {
-            $errors['relation'] = 'Précisez votre lien.';
-        }
-        $required = ['dialyse' => 'sessions', 'oxygene' => 'autonomy', 'respirateur' => 'autonomy',
-                     'froid' => 'medication', 'mobilite' => 'floor', 'autre' => 'otherNeed'];
-        $field = $required[$v('need')] ?? null;
-        if ($field !== null && !isset($errors[$field]) && $v($field) === '') {
-            $errors[$field] = 'Ce champ est obligatoire.';
-        }
-        $gov = self::GOUVERNORAT_ALIAS[$v('gov')] ?? $v('gov');
-        $idZone = 0;
-        if (!isset($errors['gov'])) {
-            $stmt = $this->db->prepare("SELECT id_zone FROM zone WHERE type_zone = 'gouvernorat' AND nom_zone = :n LIMIT 1");
-            $stmt->execute(['n' => $gov]);
-            $idZone = (int) $stmt->fetchColumn();
-            if ($idZone === 0) {
-                $errors['gov'] = 'Veuillez choisir un gouvernorat.';
-            }
-        }
-        if ($errors !== []) {
-            return ['errors' => $errors, 'id' => 0];
-        }
-
-        $need = $v('need');
-        $details = match ($need) {
-            'dialyse'                => $v('sessions') . ' séance(s) par semaine' . ($v('center') !== '' ? ' — centre : ' . $v('center') : ''),
-            'oxygene', 'respirateur' => 'Autonomie batterie : ' . $v('autonomy') . ' h' . ($v('device') !== '' ? ' — appareil : ' . $v('device') : ''),
-            'froid'                  => 'Traitement : ' . $v('medication') . ($v('coldHours') !== '' ? ' — tient ' . $v('coldHours') . ' h sans froid' : ''),
-            'mobilite'               => 'Étage ' . $v('floor') . ' — ascenseur : ' . ($v('lift') === 'oui' ? 'oui' : 'non'),
-            default                  => $v('otherNeed'),
-        };
-        $lines = [
-            'Signalement Priorité santé (personne prioritaire)',
-            '',
-            'Personne : ' . $v('firstName') . ' ' . $v('lastName') . ', née en ' . $year
-                . ($v('forWhom') === 'proche' ? ' — déclarée par un proche (' . $v('relation') . ')' : ' — déclarée par elle-même'),
-            'Téléphone : ' . $v('phone') . ($v('email') !== '' ? ' — e-mail : ' . $v('email') : ''),
-            'Adresse : ' . $v('address') . ', ' . $v('area') . ', ' . $gov,
-            'Besoin : ' . self::SANTE_BESOINS[$need] . ' — ' . $details,
-            'Ressource indispensable : ' . self::SANTE_RESSOURCES[$v('resource')],
-            'Priorité déclarée : ' . self::SANTE_PRIORITES[$v('priority')],
-            'Aidant à prévenir : ' . $v('caregiverName') . ' — ' . $v('caregiverPhone'),
-            '',
-            'Situation :',
-            $v('description'),
-        ];
-
-        $d = $existing ?? new DemandeAssistanceModel();
-        $d->setSens('demande');
-        $d->setCategorie(DemandeAssistanceModel::CATEGORIE_SANTE);
-        $d->setTitre(mb_substr('Priorité santé — ' . self::SANTE_BESOINS[$need] . ' — '
-            . $v('firstName') . ' ' . mb_substr($v('lastName'), 0, 1) . '.', 0, 120));
-        $d->setDescription(implode("\n", $lines));
-        $d->setIdZone($idZone);
-        $d->setQuartier(mb_substr($v('area'), 0, 100));
-        $d->setUrgence(self::SANTE_URGENCES[$v('priority')]);
-        $d->setIdFournisseur(null);
-        $d->setDateSouhaitee(null);
-        $d->setCreneau(null);
-        $d->setTelephone(self::normalizePhone($v('phone')));
-
-        if ($existing === null) {
-            $d->setIdUtilisateur($user->getIdUtilisateur());
-            $d->setStatut('ouverte');
-            return ['errors' => [], 'id' => $this->insert($d)];
-        }
-        $stmt = $this->db->prepare(
-            'UPDATE demande_assistance
-                SET titre = :titre, description = :description, id_zone = :id_zone, quartier = :quartier,
-                    urgence = :urgence, telephone = :telephone
-              WHERE id_demande = :id AND id_utilisateur = :me'
-        );
-        $stmt->execute([
-            'titre'       => $d->getTitre(),
-            'description' => $d->getDescription(),
-            'id_zone'     => $d->getIdZone(),
-            'quartier'    => $d->getQuartier(),
-            'urgence'     => $d->getUrgence(),
-            'telephone'   => $d->getTelephone(),
-            'id'          => $d->getIdDemande(),
-            'me'          => $user->getIdUtilisateur(),
-        ]);
-        return ['errors' => [], 'id' => $d->getIdDemande()];
-    }
-
     /**
      * Modification par son auteur (uniquement tant que la demande est ouverte).
      *
@@ -924,13 +762,23 @@ class DemandeAssistanceController extends Controller
             'INSERT INTO reponse (id_demande, id_utilisateur, id_installation, message, statut)
              VALUES (:id_demande, :id_utilisateur, :id_installation, :message, :statut)'
         );
-        $stmt->execute([
-            'id_demande'      => $reponse->getIdDemande(),
-            'id_utilisateur'  => $reponse->getIdUtilisateur(),
-            'id_installation' => $reponse->getIdInstallation(),
-            'message'         => $reponse->getMessage(),
-            'statut'          => 'proposee',
-        ]);
+        try {
+            $stmt->execute([
+                'id_demande'      => $reponse->getIdDemande(),
+                'id_utilisateur'  => $reponse->getIdUtilisateur(),
+                'id_installation' => $reponse->getIdInstallation(),
+                'message'         => $reponse->getMessage(),
+                'statut'          => 'proposee',
+            ]);
+        } catch (PDOException $e) {
+            // Erreur MySQL 1062 = clé UNIQUE (id_demande, id_utilisateur) : deux envois simultanés
+            // (deux onglets, deux appareils) sont passés tous les deux par le contrôle ci-dessus.
+            // La base a gardé le premier ; on affiche un message au lieu d'une erreur fatale.
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                return ['form' => 'Vous avez déjà répondu à cette demande.'];
+            }
+            throw $e;   // toute autre erreur SQL remonte (elle n'est pas « normale »)
+        }
 
         $this->notify(
             $d->getIdUtilisateur(),

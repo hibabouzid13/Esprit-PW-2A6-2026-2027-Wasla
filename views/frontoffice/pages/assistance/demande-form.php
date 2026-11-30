@@ -98,7 +98,7 @@ ob_start();
           <div class="form-row">
             <div class="field">
               <label for="d-date">Date souhaitée *</label>
-              <input class="input<?= invalidClass($errors, 'date_souhaitee') ?>" id="d-date" name="date_souhaitee" type="date" value="<?= e($old['date_souhaitee']) ?>" data-rules="<?= e($rules['date_souhaitee']) ?>">
+              <input class="input<?= invalidClass($errors, 'date_souhaitee') ?>" id="d-date" name="date_souhaitee" inputmode="numeric" placeholder="AAAA-MM-JJ" value="<?= e($old['date_souhaitee']) ?>" data-rules="<?= e($rules['date_souhaitee']) ?>">
               <?= fieldError($errors, 'date_souhaitee') ?>
             </div>
             <div class="field">
