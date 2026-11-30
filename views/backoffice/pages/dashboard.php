@@ -165,6 +165,10 @@ ob_start();
         <section class="admin-card">
           <div class="admin-card__head">
             <h2 class="admin-card__title"><span data-icon="users"></span> Tous les comptes (<?= count($allUsers) ?>)</h2>
+            <div class="admin-page-head__actions">
+              <a class="admin-btn admin-btn--outline" href="<?= url('admin-utilisateurs-export', ['format' => 'csv']) ?>" title="Tous les comptes, à ouvrir dans Excel"><span data-icon="download"></span> Excel</a>
+              <a class="admin-btn admin-btn--outline" href="<?= url('admin-utilisateurs-export', ['format' => 'pdf']) ?>" title="Tous les comptes en PDF"><span data-icon="download"></span> PDF</a>
+            </div>
           </div>
           <div class="admin-card__body admin-table-wrap">
             <table class="admin-table">

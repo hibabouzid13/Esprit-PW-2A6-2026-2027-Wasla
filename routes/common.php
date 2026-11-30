@@ -195,6 +195,16 @@ return [
     },
 
     // ---------------- TABLEAU DE BORD (Back Office : admin, STEG, SONEDE) ----------------
+    // Export de TOUS les comptes (CSV ou PDF) : super admin uniquement (noms, e-mails, téléphones)
+    'admin-utilisateurs-export' => function (): void {
+        AuthController::requireRole(['admin']);
+        [$entetes, $lignes, $largeurs] = Export::tableauUtilisateurs((new AuthController())->getAllUsers());
+        if (($_GET['format'] ?? '') === 'pdf') {
+            Export::pdf('utilisateurs', 'Tous les comptes WASLA', 'Exporté le ' . date('d/m/Y à H:i') . ' — tous les rôles', $entetes, $lignes, $largeurs);
+        }
+        Export::csv('utilisateurs', $entetes, $lignes);
+    },
+
     'dashboard' => function (): void {
         AuthController::requireRole(AuthController::BACKOFFICE_ROLES);
         $auth = new AuthController();
