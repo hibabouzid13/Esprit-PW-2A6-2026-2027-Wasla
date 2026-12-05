@@ -100,7 +100,7 @@ if ($precedente !== null) {
 
           <div class="bill-ticket__actions">
             <a class="bill-btn bill-btn--white" href="<?= url('facture-modifier', ['id' => $id]) ?>"><span data-icon="pencil"></span>Modifier la facture</a>
-            <form method="post" action="<?= url('facture-supprimer') ?>" data-confirm="Supprimer la <?= e(lcfirst($titre)) ?> ? Cette action est définitive.">
+            <form method="post" action="<?= url('facture-supprimer') ?>" data-confirm="Supprimer la <?= e(lcfirst($titre)) ?> ?<?= $nbReclamations['total'] > 0 ? ' Ses ' . $nbReclamations['total'] . ' réclamation(s) seront aussi supprimées.' : '' ?> Cette action est définitive.">
               <?= csrfField() ?>
               <input type="hidden" name="id_facture" value="<?= $id ?>">
               <button class="bill-btn bill-btn--danger" type="submit"><span data-icon="trash"></span>Supprimer</button>
@@ -129,6 +129,23 @@ if ($precedente !== null) {
 <?php else: ?>
             <p class="bill-muted">C'est votre première facture <?= e(FactureController::fournisseur($type)) ?> enregistrée : la comparaison sera disponible dès la prochaine.</p>
 <?php endif; ?>
+          </article>
+          <!-- 2e entité : les réclamations de CETTE facture (jointure facture → reclamation) -->
+          <article class="bill-panel bill-glass">
+            <h2>Réclamations</h2>
+<?php if ($nbReclamations['ouvertes'] > 0): ?>
+            <p class="bill-muted">Une réclamation est en cours de traitement par l'agent <?= e(FactureController::fournisseur($type)) ?>.</p>
+<?php elseif ($nbReclamations['total'] > 0): ?>
+            <p class="bill-muted">L'agent a répondu à vos réclamations. Vous pouvez en déposer une nouvelle si besoin.</p>
+<?php else: ?>
+            <p class="bill-muted">Un montant ou un relevé vous semble faux ? Contestez cette facture.</p>
+<?php endif; ?>
+            <div class="bill-ticket__links">
+              <a class="bill-btn bill-btn--glass" href="<?= url('facture-reclamations', ['id' => $id]) ?>"><span data-icon="list"></span>Mes réclamations (<?= $nbReclamations['total'] ?>)</a>
+<?php if ($nbReclamations['ouvertes'] === 0): ?>
+              <a class="bill-btn bill-btn--white" href="<?= url('reclamation-ajouter', ['facture' => $id]) ?>"><span data-icon="plus"></span>Contester cette facture</a>
+<?php endif; ?>
+            </div>
           </article>
           <article class="bill-insight bill-glass">
             <h3><span data-icon="sparkles"></span>Analyse de Wasel</h3>

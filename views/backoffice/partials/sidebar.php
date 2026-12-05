@@ -32,7 +32,7 @@ $groups = [
         'icon'  => 'file-text',
         'links' => [
             ['admin-factures', 'Factures', ['admin-facture-form']],
-            ['admin-consommations', 'Données de consommation'],
+            ['admin-reclamations', 'Réclamations', ['admin-reclamation-repondre']],
             // Super admin uniquement (revérifié dans routes/module2.php)
             ...(AuthController::hasRole(['admin']) ? [['admin-citoyens', 'Comptes citoyens', ['admin-citoyen-voir', 'admin-citoyen-form']]] : []),
         ],

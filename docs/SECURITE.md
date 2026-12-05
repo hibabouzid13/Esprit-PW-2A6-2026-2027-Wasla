@@ -105,6 +105,16 @@ C'est pourquoi elle est facultative et le mot de passe reste toujours disponible
 
 Sans configuration SMTP, les e-mails sont enregistrés dans `storage/mails/` (interdit au navigateur, ignoré par Git).
 
+### Réclamations sur les factures (module 2)
+
+| Protection | Pourquoi | Où |
+|---|---|---|
+| La table `reclamation` n'a pas de colonne « citoyen » : chaque requête passe par la **jointure** avec `facture` et vérifie `f.id_utilisateur` | Un citoyen ne peut ni voir ni modifier la réclamation d'un autre, même en changeant l'identifiant dans l'adresse | `ReclamationController` |
+| Même périmètre que les factures : STEG ne voit que l'électricité, SONEDE que l'eau | Chaque agent ne traite que son fournisseur | `ReclamationController::scopeSql()` |
+| Transaction avec verrou (`FOR UPDATE`) sur la facture à la création | Deux envois simultanés ne créent pas deux réclamations ouvertes | `ReclamationController::create()` |
+| Modification et suppression seulement si la réclamation est « en attente » ; réponse définitive non modifiable | L'historique d'une réclamation traitée ne peut plus changer | `update()`, `delete()`, `repondre()` |
+| Retour après suppression reconstruit depuis la base (liste blanche) | Pas de redirection vers une adresse fournie par le navigateur | `routes/module2.php` |
+
 ---
 
 ## 3. Tests à montrer pendant la validation

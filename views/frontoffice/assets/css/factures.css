@@ -641,3 +641,27 @@
 @media (prefers-reduced-motion: reduce) {
   .bill-toast, .bill-toast.is-visible { transform: none; transition: opacity 0.2s linear; }
 }
+
+/* ============================================================
+   Réclamations (2e entité du module, liée à la facture)
+   ============================================================ */
+.bill-subtitle { margin: 22px 0 8px; color: var(--b-heading); font-size: 15px; font-weight: 800; }
+.bill-text { margin: 0; color: var(--b-heading); line-height: 1.6; overflow-wrap: anywhere; }
+.bill-answer { margin-top: 18px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--b-stroke-strong); background: var(--b-soft); }
+.bill-answer .bill-subtitle { margin-top: 0; }
+.bill-timeline { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: etape; }
+.bill-timeline li { counter-increment: etape; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1px solid var(--b-stroke-strong); color: var(--b-muted); font-size: 13px; font-weight: 600; }
+.bill-timeline li::before { content: counter(etape); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--b-soft); font-size: 12px; }
+.bill-timeline li.is-done { color: var(--b-heading); }
+.bill-timeline li.is-done::before { content: "✓"; background: var(--b-blue); color: #fff; }
+.bill-ticket__links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.bill-ticket__links .bill-btn { flex: 1 1 220px; }
+.bill-ui .textarea { min-height: 140px; resize: vertical; }
+
+/* Bouton « Mes réclamations (N) » de chaque facture (Mes factures, Factures & IA) */
+.bill-row__claims { white-space: nowrap; }
+@media (max-width: 760px) {
+  /* Sur téléphone, la colonne des actions est étroite : icône + nombre seulement (le nom reste dans aria-label) */
+  .bill-row__claims-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bill-row__claims { padding-inline: 8px; gap: 4px; }
+}

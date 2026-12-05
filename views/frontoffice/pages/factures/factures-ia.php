@@ -39,6 +39,7 @@ $prenom = $user->getPrenom();
           <div class="bill-hero__ctas">
             <button class="bill-btn bill-btn--glow" type="button" data-svc-open="bill-modal"><span data-icon="plus"></span>Ajouter une facture</button>
             <a class="bill-btn bill-btn--glass" href="<?= url('mes-factures') ?>"><span data-icon="list"></span>Gérer mes factures</a>
+            <a class="bill-btn bill-btn--glass" href="<?= url('mes-reclamations') ?>"><span data-icon="file-text"></span>Mes réclamations</a>
           </div>
           <ul class="bill-hero__trust" data-hero-trust hidden>
             <li><b data-trust="count">—</b>factures suivies</li>

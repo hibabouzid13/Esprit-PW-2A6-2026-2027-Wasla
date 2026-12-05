@@ -35,7 +35,7 @@ The site includes a **Front Office** (citizens, companies and suppliers) and a *
 |---|---|---|---|
 | Common | team | `main` | MVC architecture, PDO connection, sign-up / login / logout, optional facial recognition login, sessions, roles, access control, CSRF, brute-force protection, FO / BO layouts |
 | 1 — Outages, reports & alerts | Houssem Belhaj | `module1-interruptions` | Outages, reports, alerts, zones — STEG / SONEDE sub-admin accounts |
-| 2 — Bill & consumption analysis | Hiba Bouzid | `module2-factures` | Bills, consumption, analysis, Wasel AI chatbot (Gemini: Tunisian, French, English) — citizen accounts |
+| 2 — Bill & consumption analysis | Hiba Bouzid | `module2-factures` | Bills, bill claims (réclamations, linked to bills), consumption, analysis, Wasel AI chatbot (Gemini: Tunisian, French, English) — citizen accounts |
 | 3 — Refuge Zones | Louay Azzabi | `module3-refuges` | Refuge Zones, bookings — company accounts |
 | 4 — Emergency assistance, solar & suppliers | Bechir Hellali | `module4-assistance` | Assistance requests, replies, suppliers — supplier accounts |
 

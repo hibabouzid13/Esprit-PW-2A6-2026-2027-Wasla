@@ -30,7 +30,12 @@ return [
         AuthController::requireRole(['citoyen']);
         $user = AuthController::currentUser();
         $factures = (new FactureController())->search(FactureController::scopeFor($user), FactureController::cleanFilters([]));
-        $bills = array_map(fn (FactureModel $f) => FactureController::pourJs($f), $factures);
+        // Chaque facture porte aussi le lien vers SES réclamations et leur nombre (bouton « Mes réclamations (N) »)
+        $nbReclamations = (new ReclamationController())->compterParFactures(FactureController::scopeFor($user));
+        $bills = array_map(fn (FactureModel $f) => FactureController::pourJs($f) + [
+            'nbReclamations'  => $nbReclamations[$f->getIdFacture()] ?? 0,
+            'urlReclamations' => url('facture-reclamations', ['id' => $f->getIdFacture()]),
+        ], $factures);
         $old = FactureController::emptyForm();
         $toast = FactureController::prendreToast();
         require __DIR__ . '/../views/frontoffice/pages/factures/factures-ia.php';
@@ -88,6 +93,8 @@ return [
         $factures = $ctrl->search($scope, $filters);
         $summary = $ctrl->summary($scope);
         $toast = FactureController::prendreToast();
+        // 2e entité : nombre de réclamations de chaque facture (bouton « Mes réclamations (N) » de chaque ligne)
+        $nbReclamations = (new ReclamationController())->compterParFactures($scope);
         require __DIR__ . '/../views/frontoffice/pages/factures/mes-factures.php';
     },
 
@@ -125,6 +132,8 @@ return [
         }
         // Facture précédente du même fournisseur (comparaison) : même périmètre $scope
         $precedente = $ctrl->precedente($facture, $scope);
+        // 2e entité : nombre de réclamations de cette facture (boutons « Contester » et « Réclamations (N) »)
+        $nbReclamations = (new ReclamationController())->compterParFacture($id, $scope);
         require __DIR__ . '/../views/frontoffice/pages/factures/facture-voir.php';
     },
 
@@ -168,6 +177,174 @@ return [
         $retour = ($_POST['retour'] ?? '') === 'factures' ? url('factures', ['onglet' => 'bills']) : url('mes-factures');
         header('Location: ' . $retour);
         exit;
+    },
+
+    // =================================================================
+    // CRUD RÉCLAMATION — Front Office (2e entité, liée à la facture par id_facture)
+    // Le citoyen gère SES réclamations ; modification et suppression tant qu'elles sont « en attente ».
+    // =================================================================
+
+    // Lire : liste + recherche / filtres / tri
+    'mes-reclamations' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $scope = FactureController::scopeFor(AuthController::currentUser());
+        $ctrl = new ReclamationController();
+        $filters = ReclamationController::cleanFilters($_GET);
+        $reclamations = $ctrl->search($scope, $filters);
+        $summary = $ctrl->summary($scope);
+        require __DIR__ . '/../views/frontoffice/pages/reclamations/mes-reclamations.php';
+    },
+
+    // La jointure côté site : UNE facture et SEULEMENT ses réclamations (?id=facture)
+    'facture-reclamations' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $scope = FactureController::scopeFor(AuthController::currentUser());
+        $facture = (new FactureController())->find(FactureController::idRecu($_GET['id'] ?? ''), $scope);
+        if ($facture === null) {
+            AuthController::flash('error', 'Facture introuvable.');
+            header('Location: ' . url('mes-factures'));
+            exit;
+        }
+        $ctrl = new ReclamationController();
+        $reclamations = $ctrl->search($scope, ReclamationController::cleanFilters([]), $facture->getIdFacture());
+        $nbReclamations = $ctrl->compterParFacture($facture->getIdFacture(), $scope);
+        require __DIR__ . '/../views/frontoffice/pages/reclamations/facture-reclamations.php';
+    },
+
+    // Créer (?facture=N : facture déjà choisie depuis la page d'une facture)
+    'reclamation-ajouter' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $user = AuthController::currentUser();
+        $ctrl = new ReclamationController();
+        $factures = $ctrl->facturesDuCitoyen($user->getIdUtilisateur());
+        $preselection = FactureController::idRecu($_GET['facture'] ?? '');
+        $errors = [];
+        $old = ReclamationController::emptyForm(isset($factures[$preselection]) ? $preselection : 0);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $ctrl->create($_POST, $user);
+            if ($errors === []) {
+                AuthController::flash('success', 'Votre réclamation a été envoyée. Vous serez informé de la réponse dans « Mes réclamations ».');
+                $idFacture = FactureController::idRecu($_POST['id_facture'] ?? '');
+                header('Location: ' . url('facture-reclamations', ['id' => $idFacture]));
+                exit;
+            }
+            $old = ReclamationController::postedForm($_POST);
+        }
+        $reclamation = null;
+        require __DIR__ . '/../views/frontoffice/pages/reclamations/reclamation-form.php';
+    },
+
+    // Lire : détail (?id=N), seulement une réclamation sur une facture du citoyen
+    'reclamation-voir' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $scope = FactureController::scopeFor(AuthController::currentUser());
+        $reclamation = (new ReclamationController())->find(FactureController::idRecu($_GET['id'] ?? ''), $scope);
+        if ($reclamation === null) {
+            AuthController::flash('error', 'Réclamation introuvable.');
+            header('Location: ' . url('mes-reclamations'));
+            exit;
+        }
+        require __DIR__ . '/../views/frontoffice/pages/reclamations/reclamation-voir.php';
+    },
+
+    // Modifier (?id=N) : seulement si elle est encore « en attente »
+    'reclamation-modifier' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $user = AuthController::currentUser();
+        $ctrl = new ReclamationController();
+        $id = FactureController::idRecu($_GET['id'] ?? '');
+        $reclamation = $id > 0 ? $ctrl->find($id, FactureController::scopeFor($user)) : null;
+        if ($reclamation === null) {
+            AuthController::flash('error', 'Réclamation introuvable.');
+            header('Location: ' . url('mes-reclamations'));
+            exit;
+        }
+        if (!$reclamation->isModifiable()) {
+            AuthController::flash('info', 'Cette réclamation a déjà été prise en charge : elle ne peut plus être modifiée.');
+            header('Location: ' . url('reclamation-voir', ['id' => $id]));
+            exit;
+        }
+        $errors = [];
+        $old = ReclamationController::toForm($reclamation);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $ctrl->update($id, $_POST, $user);
+            if ($errors === []) {
+                AuthController::flash('success', 'Réclamation modifiée.');
+                header('Location: ' . url('reclamation-voir', ['id' => $id]));
+                exit;
+            }
+            $old = ['id_facture' => (string) $reclamation->getIdFacture()] + ReclamationController::postedForm($_POST);
+        }
+        $factures = [];
+        require __DIR__ . '/../views/frontoffice/pages/reclamations/reclamation-form.php';
+    },
+
+    // Supprimer : POST uniquement (jeton CSRF vérifié par index.php), seulement « en attente »
+    'reclamation-supprimer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $user = AuthController::currentUser();
+        $idFacture = 0;
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $ctrl = new ReclamationController();
+            $id = FactureController::idRecu($_POST['id_reclamation'] ?? '');
+            $reclamation = $ctrl->find($id, FactureController::scopeFor($user));
+            $ok = $reclamation !== null && $ctrl->delete($id, $user);
+            $idFacture = $reclamation?->getIdFacture() ?? 0;
+            AuthController::flash($ok ? 'success' : 'error', $ok
+                ? 'Réclamation supprimée.'
+                : 'Cette réclamation ne peut pas être supprimée : elle a déjà été prise en charge.');
+        }
+        // Retour : liste blanche, et identifiant de facture lu dans la base (jamais une adresse reçue)
+        $retour = ($_POST['retour'] ?? '') === 'facture' && $idFacture > 0
+            ? url('facture-reclamations', ['id' => $idFacture])
+            : url('mes-reclamations');
+        header('Location: ' . $retour);
+        exit;
+    },
+
+    // =================================================================
+    // RÉCLAMATIONS — Back Office (admin : toutes ; STEG : électricité ; SONEDE : eau)
+    // =================================================================
+
+    'admin-reclamations' => function (): void {
+        AuthController::requireRole(AuthController::BACKOFFICE_ROLES);
+        $user = AuthController::currentUser();
+        $scope = FactureController::scopeFor($user);
+        $ctrl = new ReclamationController();
+        $filters = ReclamationController::cleanFilters($_GET);
+        $reclamations = $ctrl->search($scope, $filters);
+        $summary = $ctrl->summary($scope);
+        require __DIR__ . '/../views/backoffice/pages/reclamations/liste.php';
+    },
+
+    // Répondre (?id=N) : en cours, acceptée ou refusée
+    'admin-reclamation-repondre' => function (): void {
+        AuthController::requireRole(AuthController::BACKOFFICE_ROLES);
+        $user = AuthController::currentUser();
+        $scope = FactureController::scopeFor($user);
+        $ctrl = new ReclamationController();
+        $id = FactureController::idRecu($_GET['id'] ?? '');
+        $reclamation = $id > 0 ? $ctrl->find($id, $scope) : null;
+        if ($reclamation === null) {
+            AuthController::flash('error', 'Réclamation introuvable.');
+            header('Location: ' . url('admin-reclamations'));
+            exit;
+        }
+        $errors = [];
+        $old = ['statut' => $reclamation->getStatut() === 'en_attente' ? '' : $reclamation->getStatut(), 'reponse' => (string) $reclamation->getReponse()];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $ctrl->repondre($id, $_POST, $user, $scope);
+            if ($errors === []) {
+                AuthController::flash('success', 'Réponse enregistrée : le citoyen la verra dans « Mes réclamations ».');
+                header('Location: ' . url('admin-reclamations'));
+                exit;
+            }
+            $old = [
+                'statut'  => is_string($_POST['statut'] ?? null) ? trim($_POST['statut']) : '',
+                'reponse' => is_string($_POST['reponse'] ?? null) ? trim($_POST['reponse']) : '',
+            ];
+        }
+        require __DIR__ . '/../views/backoffice/pages/reclamations/repondre.php';
     },
 
     // =================================================================
