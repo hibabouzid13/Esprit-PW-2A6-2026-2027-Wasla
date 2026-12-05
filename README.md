@@ -39,13 +39,13 @@ The site includes a **Front Office** (citizens, companies and suppliers) and a *
 | 3 — Refuge Zones | Louay Azzabi | `module3-refuges` | Refuge Zones, bookings — company accounts |
 | 4 — Emergency assistance, solar & suppliers | Bechir Hellali | `module4-assistance` | Assistance requests, replies, suppliers — supplier accounts |
 
-**Database.** A single script, `database/wasla.sql`, created by one member and shared by the whole team: 21 tables linked by 36 foreign keys.
+**Database.** A single script, `database/wasla.sql`, created by one member and shared by the whole team: 22 tables linked by 38 foreign keys.
 
 | Part | Tables |
 |---|---|
 | Common | `zone`, `utilisateur`, `notification`, `tentative_connexion`, `visage_utilisateur`, `reinitialisation_mdp` |
 | Module 1 | `interruption`, `signalement`, `confirmation`, `alerte`, `lieu_suivi`, `preference_alerte` |
-| Module 2 | `facture`, `consommation`, `analyse_facture` |
+| Module 2 | `facture`, `consommation`, `analyse_facture`, `reclamation` |
 | Module 3 | `refuge_zone`, `reservation_refuge` |
 | Module 4 | `installation_solaire`, `demande_assistance`, `reponse`, `personne_prioritaire` |
 
@@ -150,7 +150,7 @@ Web Technologies Project — 2A6 | 2026–2027
    ```
 
 2. Start Apache and MySQL.
-3. In **phpMyAdmin**, create the `wasla` database (`utf8mb4_unicode_ci`), then in the **SQL** tab paste the whole `database/wasla.sql` file and run it. This single file creates the 21 tables of the 4 modules and the demo data.
+3. In **phpMyAdmin**, create the `wasla` database (`utf8mb4_unicode_ci`), then in the **SQL** tab paste the whole `database/wasla.sql` file and run it. This single file creates the 22 tables of the 4 modules and the demo data.
 4. If your MySQL server has a password, or to use the limited `wasla_app` user (`database/utilisateur-mysql.sql`), create `config/database.local.php` (ignored by Git): `<?php return ['user' => 'wasla_app', 'pass' => '...'];`
 5. Open `http://localhost/Esprit-PW-2A6-2026-2027-Wasla/index.php`.
 

@@ -16,7 +16,7 @@
 -- Plan :
 --   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur, reinitialisation_mdp
 --   MODULE 1  interruption, signalement, confirmation, alerte, lieu_suivi, preference_alerte
---   MODULE 2  facture, consommation, analyse_facture
+--   MODULE 2  facture, consommation, analyse_facture, reclamation
 --   MODULE 3  refuge_zone, reservation_refuge
 --   MODULE 4  installation_solaire, demande_assistance, reponse, personne_prioritaire
 --
@@ -343,6 +343,30 @@ CREATE TABLE IF NOT EXISTS analyse_facture (
         REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Réclamation d'un citoyen sur une de ses factures (contestation), traitée par l'agent STEG / SONEDE.
+-- Relation 1-N : une facture peut avoir plusieurs réclamations (une seule ouverte à la fois,
+-- règle vérifiée par ReclamationController). Pas de colonne « citoyen » : on le retrouve par
+-- jointure reclamation → facture → utilisateur (aucune donnée répétée).
+CREATE TABLE IF NOT EXISTS reclamation (
+    id_reclamation   INT           NOT NULL AUTO_INCREMENT,
+    id_facture       INT           NOT NULL,
+    motif            ENUM('montant_eleve','erreur_releve','deja_payee','compteur_defectueux','autre') NOT NULL,
+    description      TEXT          NOT NULL,             -- 20 à 1000 caractères
+    montant_conteste DECIMAL(10,3) NULL,                 -- en dinars, jamais plus que le montant de la facture
+    statut           ENUM('en_attente','en_cours','acceptee','refusee') NOT NULL DEFAULT 'en_attente',
+    reponse          TEXT          NULL,                 -- réponse de l'agent
+    id_agent         INT           NULL,                 -- agent STEG / SONEDE / admin qui a répondu
+    date_creation    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_traitement  DATETIME      NULL,                 -- date de la dernière réponse
+    PRIMARY KEY (id_reclamation),
+    KEY idx_reclamation_facture_statut (id_facture, statut),
+    CONSTRAINT chk_reclamation_montant CHECK (montant_conteste IS NULL OR montant_conteste > 0),
+    CONSTRAINT fk_reclamation_facture FOREIGN KEY (id_facture)
+        REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_reclamation_agent FOREIGN KEY (id_agent)
+        REFERENCES utilisateur (id_utilisateur) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- #####################################################################
 -- MODULE 3 — Refuge Zones (Louay)
@@ -593,7 +617,7 @@ INSERT IGNORE INTO preference_alerte (id_utilisateur, gravite_min, canal_site, c
 SELECT id_utilisateur, 'moderee', 1, 1, 0, 'immediate' FROM utilisateur WHERE email = 'citoyen@wasla.tn';
 
 -- Module 2 : aucune donnée de démonstration.
--- Les factures (et plus tard les consommations et analyses) sont saisies par les
+-- Les factures et les réclamations (et plus tard les consommations et analyses) sont saisies par les
 -- utilisateurs depuis le site : Mes factures (citoyen) ou le Back Office.
 
 -- Module 3
