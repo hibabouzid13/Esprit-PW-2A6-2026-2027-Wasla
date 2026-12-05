@@ -65,6 +65,11 @@ return [
             if ($errors === []) {
                 $user = AuthController::currentUser();
                 AuthController::flash('success', 'Bienvenue, ' . $user->getPrenom() . ' !');
+                $nonLues = (new NotificationController())->nombreNonLues($user->getIdUtilisateur());
+                if ($nonLues > 0) {
+                    AuthController::flash('info', 'Vous avez ' . $nonLues . ' nouvelle' . ($nonLues > 1 ? 's' : '') . ' notification'
+                        . ($nonLues > 1 ? 's' : '') . ' : cliquez sur la cloche en haut de la page.');
+                }
                 header('Location: ' . url(AuthController::homeFor($user)));   // redirection selon le rôle
                 exit;
             }
@@ -117,6 +122,34 @@ return [
         require __DIR__ . '/../views/frontoffice/pages/auth/reinitialiser-mot-de-passe.php';
     },
 
+    // ---------------- NOTIFICATIONS (NotificationController, cloche du Front Office) ----------------
+    // Ouvrir une notification (?id=N) : elle passe en « lue », puis on suit son lien (jamais en dehors du site)
+    'notification-ouvrir' => function (): void {
+        AuthController::requireAuth();
+        $id = is_string($_GET['id'] ?? null) && ctype_digit($_GET['id']) ? (int) $_GET['id'] : 0;
+        $lien = (new NotificationController())->ouvrir($id, AuthController::currentUser()->getIdUtilisateur());
+        if ($lien === null) {
+            AuthController::flash('error', 'Notification introuvable.');
+            $lien = url('mon-compte');
+        }
+        header('Location: ' . $lien);
+        exit;
+    },
+
+    // Tout marquer comme lu : POST + jeton CSRF (vérifié par index.php). Réponse JSON pour la cloche (fetch).
+    'notifications-lues' => function (): void {
+        AuthController::requireAuth();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('mon-compte'));
+            exit;
+        }
+        (new NotificationController())->toutMarquerLu(AuthController::currentUser()->getIdUtilisateur());
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok' => true]);
+        exit;
+    },
+
     // ---------------- DÉCONNEXION (POST + jeton CSRF) ----------------
     'deconnexion' => function (): void {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -156,6 +189,11 @@ return [
         if ($errors === []) {
             $user = AuthController::currentUser();
             AuthController::flash('success', 'Bienvenue, ' . $user->getPrenom() . ' !');
+            $nonLues = (new NotificationController())->nombreNonLues($user->getIdUtilisateur());
+            if ($nonLues > 0) {
+                AuthController::flash('info', 'Vous avez ' . $nonLues . ' nouvelle' . ($nonLues > 1 ? 's' : '') . ' notification'
+                    . ($nonLues > 1 ? 's' : '') . ' : cliquez sur la cloche en haut de la page.');
+            }
             echo json_encode(['ok' => true, 'redirect' => url(AuthController::homeFor($user))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         } else {
             echo json_encode(['ok' => false, 'errors' => $errors], JSON_UNESCAPED_UNICODE);

@@ -62,10 +62,26 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
         <span class="header-divider" aria-hidden="true"></span>
-        <div class="notification-wrap">
-          <button class="icon-btn" type="button" data-open-notifications aria-label="Notifications, 3 non lues" aria-expanded="false">
+<?php
+// Cloche : VRAIES notifications de l'utilisateur connecté (NotificationController), données passées au
+// script par des attributs data-* (la CSP interdit les scripts en ligne). Visiteur : notifications de démonstration.
+$cloche = null;
+if (($clocheUser = AuthController::currentUser()) !== null) {
+    $notifCtrl = new NotificationController();
+    $cloche = [
+        'items'   => NotificationController::pourCloche($notifCtrl->recentes($clocheUser->getIdUtilisateur())),
+        'nonLues' => $notifCtrl->nombreNonLues($clocheUser->getIdUtilisateur()),
+    ];
+}
+?>
+        <div class="notification-wrap"<?php if ($cloche !== null): ?> data-notifications="<?= e(json_encode($cloche['items'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>"
+             data-unread="<?= $cloche['nonLues'] ?>" data-mark-read-url="<?= e(url('notifications-lues')) ?>" data-csrf="<?= e(AuthController::getCsrfToken()) ?>"<?php endif; ?>>
+<?php $nbCloche = $cloche !== null ? $cloche['nonLues'] : 3; ?>
+          <button class="icon-btn" type="button" data-open-notifications aria-label="Notifications, <?= $nbCloche > 0 ? $nbCloche . ' non lue' . ($nbCloche > 1 ? 's' : '') : 'aucune non lue' ?>" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
-            <span class="icon-btn__badge">3</span>
+<?php if ($nbCloche > 0): ?>
+            <span class="icon-btn__badge"><?= $nbCloche > 9 ? '9+' : $nbCloche ?></span>
+<?php endif; ?>
           </button>
         </div>
 <?php if ($authUser = AuthController::currentUser()): ?>

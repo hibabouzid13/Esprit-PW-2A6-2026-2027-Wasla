@@ -283,9 +283,98 @@
 
   let notificationPanel = null;
 
+  /**
+   * Cloche d'un utilisateur connecté : notifications lues en base (NotificationController).
+   * Chaque notification est un lien vers ?action=notification-ouvrir&id=N : le serveur la marque « lue »
+   * puis redirige vers la page concernée (ex. la réponse à une réclamation).
+   * « Tout marquer comme lu » : POST + jeton CSRF (fetch), puis mise à jour de l'affichage.
+   */
+  function buildRealNotifications(wrap) {
+    let items = [];
+    try {
+      items = JSON.parse(wrap.dataset.notifications || "[]");
+    } catch (error) {
+      items = [];
+    }
+    let unread = Number(wrap.dataset.unread) || 0;
+
+    const list = items.length
+      ? items.map((item) => `
+          <a class="notification-item notification-item--${item.unread ? "info" : "read"}" href="${escapeHtml(item.url)}">
+            <span class="notification-item__dot" aria-hidden="true"></span>
+            <div>
+              <p><strong>${escapeHtml(item.title)}</strong>${item.unread ? ' <span class="sr-only">(non lue)</span>' : ""}</p>
+              <p>${escapeHtml(item.text)}</p>
+              <time>${escapeHtml(item.time)}</time>
+            </div>
+          </a>`).join("")
+      : '<p class="notification-empty">Aucune notification pour le moment.</p>';
+
+    wrap.insertAdjacentHTML(
+      "beforeend",
+      `<div class="notification-panel" data-notification-panel role="dialog" aria-label="Notifications" hidden>
+        <div class="notification-panel__head">
+          <strong>Notifications <span data-notification-count>${unread}</span></strong>
+          ${unread > 0 ? '<button type="button" data-mark-read>Tout marquer comme lu</button>' : ""}
+        </div>
+        <div class="notification-list">${list}</div>
+      </div>`
+    );
+
+    notificationPanel = wrap.querySelector("[data-notification-panel]");
+    const button = wrap.querySelector("[data-open-notifications]");
+    if (button) {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const open = !notificationPanel.hidden;
+        closeNotifications();
+        if (!open) {
+          notificationPanel.hidden = false;
+          button.setAttribute("aria-expanded", "true");
+        }
+      });
+    }
+
+    const markRead = notificationPanel.querySelector("[data-mark-read]");
+    if (markRead) {
+      markRead.addEventListener("click", async () => {
+        const data = new FormData();
+        data.append("csrf_token", wrap.dataset.csrf || "");
+        try {
+          const response = await fetch(wrap.dataset.markReadUrl, {
+            method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" }
+          });
+          const result = await response.json();
+          if (!result.ok) throw new Error("refus");
+        } catch (error) {
+          toast("Impossible de marquer les notifications comme lues. Rechargez la page.");
+          return;
+        }
+        unread = 0;
+        const badge = wrap.querySelector(".icon-btn__badge");
+        if (badge) badge.remove();
+        notificationPanel.querySelector("[data-notification-count]").textContent = "0";
+        if (button) button.setAttribute("aria-label", "Notifications, aucune non lue");
+        notificationPanel.querySelectorAll(".notification-item--info").forEach((item) => {
+          item.classList.replace("notification-item--info", "notification-item--read");
+          const marker = item.querySelector(".sr-only");
+          if (marker) marker.remove();
+        });
+        markRead.remove();
+        toast("Toutes les notifications ont été marquées comme lues.");
+      });
+    }
+  }
+
   function buildNotifications() {
     const wrap = document.querySelector(".notification-wrap");
-    if (!wrap || !DATA) return;
+    if (!wrap) return;
+    // Utilisateur connecté : vraies notifications (partials/navbar.php → data-notifications)
+    if (wrap.dataset.notifications !== undefined) {
+      buildRealNotifications(wrap);
+      return;
+    }
+    if (!DATA) return;
 
     wrap.insertAdjacentHTML(
       "beforeend",
