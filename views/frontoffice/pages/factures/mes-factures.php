@@ -40,6 +40,7 @@ $tris = [
         </div>
         <div class="bill-hero__ctas">
           <a class="bill-btn bill-btn--glass" href="<?= url('factures') ?>"><span data-icon="sparkles"></span>Factures &amp; IA</a>
+          <a class="bill-btn bill-btn--glass" href="<?= url('mes-reclamations') ?>"><span data-icon="file-text"></span>Mes réclamations</a>
           <a class="bill-btn bill-btn--glow" href="<?= url('facture-ajouter') ?>"><span data-icon="plus"></span>Ajouter une facture</a>
         </div>
       </header>
@@ -128,7 +129,11 @@ $tris = [
             <span class="bill-chip <?= $payee ? 'bill-chip--paid' : ($retard ? 'bill-chip--late' : 'bill-chip--due') ?>"><?= $payee ? 'Payée' : ($retard ? 'En retard' : 'À payer') ?></span>
           </div>
           <div class="bill-row__actions">
-            <form method="post" action="<?= url('facture-supprimer') ?>" data-confirm="Supprimer la <?= e($titre) ?> ? Cette action est définitive.">
+<?php $nbR = $nbReclamations[$f->getIdFacture()] ?? 0; ?>
+            <!-- 2e entité : SES réclamations (jointure facture → reclamation) -->
+            <a class="bill-btn bill-btn--glass bill-btn--sm bill-row__claims" href="<?= url('facture-reclamations', ['id' => $f->getIdFacture()]) ?>"
+               aria-label="Mes réclamations sur la <?= e($titre) ?> (<?= $nbR ?>)"><span data-icon="file-text"></span><span class="bill-row__claims-txt">Mes réclamations </span>(<?= $nbR ?>)</a>
+            <form method="post" action="<?= url('facture-supprimer') ?>" data-confirm="Supprimer la <?= e($titre) ?><?= $nbR > 0 ? ' et ses ' . $nbR . ' réclamation(s)' : '' ?> ? Cette action est définitive.">
               <?= csrfField() ?>
               <input type="hidden" name="id_facture" value="<?= $f->getIdFacture() ?>">
               <button class="bill-icon-btn bill-icon-btn--danger" type="submit" aria-label="Supprimer la <?= e($titre) ?>" title="Supprimer"><span data-icon="trash"></span></button>

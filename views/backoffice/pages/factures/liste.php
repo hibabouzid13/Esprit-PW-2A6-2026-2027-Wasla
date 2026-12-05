@@ -129,7 +129,7 @@ $logos = [
                   <td class="bill-nowrap" data-label="Statut"><span class="admin-badge <?= $badge ?>"><?= e($libelle) ?></span></td>
                   <td class="bill-admin-actions"><div class="admin-actions">
                     <a class="admin-action" href="<?= url('admin-facture-form', ['id' => $f->getIdFacture()]) ?>" aria-label="Modifier la <?= e(lcfirst(FactureController::titre($f))) ?>"><span data-icon="pencil"></span></a>
-                    <form method="post" action="<?= url('admin-facture-supprimer') ?>" data-confirm="Supprimer la <?= e(lcfirst(FactureController::titre($f))) ?> de <?= e($f->getNomClient()) ?> ?">
+                    <form method="post" action="<?= url('admin-facture-supprimer') ?>" data-confirm="Supprimer la <?= e(lcfirst(FactureController::titre($f))) ?> de <?= e($f->getNomClient()) ?> et ses réclamations éventuelles ?">
                       <?= csrfField() ?>
                       <input type="hidden" name="id_facture" value="<?= $f->getIdFacture() ?>">
                       <button class="admin-action admin-action--danger" type="submit" aria-label="Supprimer la <?= e(lcfirst(FactureController::titre($f))) ?>"><span data-icon="trash"></span></button>

@@ -387,6 +387,7 @@
       <div class="bill-row__col bill-row__col--opt bill-row__col--hide-sm"><span class="bill-row__label">Variation*</span>${v ? deltaHtml(v.quantity) : '<span class="bill-muted">—</span>'}</div>
       <div class="bill-row__col bill-row__col--status"><span class="bill-row__label">Statut</span>${statusChip(bill)}</div>
       <div class="bill-row__actions">
+        ${compact || !bill.urlReclamations ? "" : `<a class="bill-btn bill-btn--glass bill-btn--sm bill-row__claims" href="${S.esc(bill.urlReclamations)}" aria-label="Mes réclamations sur ${S.esc(label)} (${Number(bill.nbReclamations) || 0})"><span data-icon="file-text"></span><span class="bill-row__claims-txt">Mes réclamations </span>(${Number(bill.nbReclamations) || 0})</a>`}
         <button class="bill-icon-btn" type="button" data-bill-action="analyze" aria-label="Analyser ${S.esc(label)}" title="Analyser"><span data-icon="sparkles"></span></button>
         ${compact ? "" : `<button class="bill-icon-btn bill-icon-btn--danger" type="button" data-bill-action="delete" aria-label="Supprimer ${S.esc(label)}" title="Supprimer"><span data-icon="trash"></span></button>`}
         <button class="bill-icon-btn" type="button" data-bill-action="view" aria-label="Voir ${S.esc(label)}" title="Voir"><span data-icon="arrow-right"></span></button>
