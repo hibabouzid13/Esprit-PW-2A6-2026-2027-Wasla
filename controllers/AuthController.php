@@ -17,6 +17,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/Controller.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/ZoneController.php';
+require_once __DIR__ . '/DeviceController.php';
 
 class AuthController extends Controller
 {
@@ -65,6 +66,12 @@ class AuthController extends Controller
                     (new self())->logout();   // mot de passe changé depuis une autre session
                     session_start();
                     self::flash('info', 'Votre mot de passe a été modifié : veuillez vous reconnecter.');
+                } elseif (($appareils = new DeviceController())->disponible() && !$appareils->isSessionValid($user)) {
+                    // Appareil déconnecté à distance depuis « Mon espace › Appareils connectés »
+                    // (tables absentes : aucun contrôle, personne n'est déconnecté)
+                    (new self())->logout();
+                    session_start();
+                    self::flash('info', 'Cet appareil a été déconnecté depuis un autre appareil. Veuillez vous reconnecter.');
                 } else {
                     $_SESSION['role'] = $user->getRole(); // rôle toujours à jour
                     self::$current = $user;
@@ -100,7 +107,9 @@ class AuthController extends Controller
     public static function requireAuth(): void
     {
         if (self::currentUser() === null) {
-            self::flash('info', 'Veuillez vous connecter pour accéder à cette page.');
+            if (empty($_SESSION['flash'])) {   // pas de doublon avec « mot de passe modifié » / « appareil déconnecté »
+                self::flash('info', 'Veuillez vous connecter pour accéder à cette page.');
+            }
             header('Location: ' . url('connexion'));
             exit;
         }
@@ -371,7 +380,7 @@ class AuthController extends Controller
             return ['form' => "Votre compte est suspendu. Contactez l'administration de WASLA."];
         }
 
-        $this->ouvrirSession($user, $emailHash);
+        $this->ouvrirSession($user, $emailHash, 'mot_de_passe');
         return [];
     }
 
@@ -423,17 +432,26 @@ class AuthController extends Controller
             return ['form' => "Votre compte est suspendu. Contactez l'administration de WASLA."];
         }
 
-        $this->ouvrirSession($user, $emailHash);
+        $this->ouvrirSession($user, $emailHash, 'visage');
         return [];
     }
 
-    /** Connexion réussie (mot de passe ou visage) : session neuve et informations du compte. */
-    private function ouvrirSession(UserModel $user, string $emailHash): void
+    /**
+     * Connexion réussie : session neuve et informations du compte.
+     * Public pour la connexion par QR Code (QrLoginController), qui l'appelle seulement après la
+     * confirmation explicite sur un appareil déjà connecté. $emailHash est null dans ce cas
+     * (aucun échec de connexion à effacer : aucun mot de passe n'a été saisi).
+     *
+     * @param string $methode mot_de_passe | visage | qr_code (affichée dans « Appareils connectés »)
+     */
+    public function ouvrirSession(UserModel $user, ?string $emailHash, string $methode = 'mot_de_passe'): void
     {
         // Nouvel identifiant de session : protection contre la fixation de session
         session_regenerate_id(true);
         unset($_SESSION['login_attempts'], $_SESSION['login_locked_until']);
-        $this->effacerEchecs($emailHash);
+        if ($emailHash !== null) {
+            $this->effacerEchecs($emailHash);
+        }
         $_SESSION['user_id'] = $user->getIdUtilisateur();
         $_SESSION['prenom'] = $user->getPrenom();
         $_SESSION['role'] = $user->getRole();
@@ -443,6 +461,12 @@ class AuthController extends Controller
 
         $stmt = $this->db->prepare('UPDATE utilisateur SET derniere_connexion = NOW() WHERE id_utilisateur = :id');
         $stmt->execute(['id' => $user->getIdUtilisateur()]);
+
+        // Appareil enregistré pour « Appareils connectés » (et la déconnexion à distance), si les tables existent
+        $appareils = new DeviceController();
+        if ($appareils->disponible()) {
+            $appareils->register($user, $methode);
+        }
 
         self::$loaded = false; // currentUser() relira le compte
     }
@@ -520,6 +544,10 @@ class AuthController extends Controller
 
     public function logout(): void
     {
+        $appareils = new DeviceController();
+        if ($appareils->disponible()) {
+            $appareils->revokeCurrent();   // l'appareil disparaît de « Appareils connectés »
+        }
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
