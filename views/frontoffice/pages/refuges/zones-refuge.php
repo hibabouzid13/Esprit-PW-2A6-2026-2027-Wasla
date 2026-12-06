@@ -80,7 +80,7 @@ ob_start();
           </select>
         </div>
 
-        <div class="map-page-grid">
+        <div class="map-page-grid" id="liste-refuges">
           <div class="map-card map-card--page svc-map svc-map--tall" data-map-card>
             <div class="map-card__canvas" data-refuge-map>
               <div class="map-card__label"><span class="live-dot" aria-hidden="true"></span><span data-position-label>Position de référence : Tunis</span></div>

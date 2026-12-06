@@ -57,7 +57,7 @@ ob_start();
           <div class="admin-card__body admin-table-wrap">
             <table class="admin-table">
               <thead>
-                <tr><th>ID</th><th>Refuge</th><th>Entreprise</th><th>Gouvernorat</th><th>Places</th><th>Statut</th><th>Créé le</th><th>Actions</th></tr>
+                <tr><th>ID</th><th>Refuge</th><th>Entreprise</th><th>Gouvernorat</th><th>Places / services / horaires</th><th>Statut</th><th>Créé le</th><th>Actions</th></tr>
               </thead>
               <tbody>
 <?php if ($refuges === []): ?>
@@ -69,7 +69,7 @@ ob_start();
                   <td><span class="admin-table__main"><?= e($r->getNom()) ?></span><br><small><?= e($r->getAdresse()) ?></small></td>
                   <td><?= e($r->getNomEntreprise() ?? '—') ?></td>
                   <td><?= e($r->getNomZone()) ?></td>
-                  <td><?= $r->getPlacesDisponibles() ?> / <?= $r->getCapacite() ?></td>
+                  <td><?= $r->getPlacesDisponibles() ?> / <?= $r->getCapacite() ?><br><small><?= e(implode(', ', $r->getServices())) ?><br><?= e($r->getHoraires() ?? '—') ?><?= $r->isAccessiblePmr() ? ' · PMR' : '' ?></small></td>
                   <td><span class="admin-badge admin-badge--<?= $badge ?>"><?= e($label) ?></span></td>
                   <td><?= e(dateFr($r->getDateCreation())) ?></td>
                   <td>
@@ -79,7 +79,7 @@ ob_start();
                         <?= csrfField() ?>
                         <input type="hidden" name="id" value="<?= $r->getIdRefuge() ?>">
                         <input type="hidden" name="op" value="valider">
-                        <button class="admin-action" type="submit" title="Valider" aria-label="Valider <?= e($r->getNom()) ?>"><span data-icon="check"></span></button>
+                        <button class="admin-btn admin-btn--primary" type="submit">Accepter</button>
                       </form>
 <?php else: ?>
                       <form method="post" action="<?= url('admin-refuge-action') ?>" data-confirm="Retirer ce refuge de la carte publique ?">
@@ -89,7 +89,7 @@ ob_start();
                         <button class="admin-action" type="submit" title="Retirer de la carte" aria-label="Retirer <?= e($r->getNom()) ?> de la carte"><span data-icon="eye-off"></span></button>
                       </form>
 <?php endif; ?>
-                      <form method="post" action="<?= url('admin-refuge-action') ?>" data-confirm="Supprimer ce refuge ? Ses réservations seront aussi supprimées.">
+                      <form method="post" action="<?= url('admin-refuge-action') ?>" data-confirm="Supprimer ce refuge ? S’il possède des réservations, il sera fermé (ou restera en attente) et l’historique sera conservé.">
                         <?= csrfField() ?>
                         <input type="hidden" name="id" value="<?= $r->getIdRefuge() ?>">
                         <input type="hidden" name="op" value="supprimer">
