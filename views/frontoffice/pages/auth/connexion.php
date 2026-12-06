@@ -68,6 +68,11 @@ $brandText  = 'Connectez-vous pour suivre vos factures, recevoir des alertes per
               </div>
             </div>
 
+<?php if ($qrDisponible ?? false): ?>
+            <!-- Connexion par QR Code depuis un appareil déjà connecté : QrLoginController, assets/js/qr-login.js -->
+            <a class="btn btn--outline btn--block login-qr-link" href="<?= url('qr-connexion') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg> Se connecter avec QR Code</a>
+<?php endif; ?>
+
             <p class="login-alt">Pas encore de compte ? <a href="<?= url('inscription') ?>">Créer un compte</a></p>
           </div>
         </section>
@@ -79,6 +84,6 @@ $content     = ob_get_clean();
 $title       = 'Connexion — WASLA';
 $description = 'Connectez-vous à votre espace WASLA.';
 $currentPage = 'connexion';
-$pageCss     = ['pages', 'visage'];
+$pageCss     = ['pages', 'visage', 'qr'];
 $pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/pages.js', 'js/visage.js'];
 require __DIR__ . '/../../layout.php';

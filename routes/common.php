@@ -10,6 +10,50 @@
 
 declare(strict_types=1);
 
+/**
+ * Réponse JSON des routes appelées en fetch par la connexion par QR Code (qr-login.js, qr-scan.js).
+ */
+$commonJson = function (array $data, int $status = 200): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+};
+
+/**
+ * Routes QR en POST uniquement. Si index.php a refusé le jeton CSRF, il redirige en GET vers la même
+ * action : on renvoie alors le message d'erreur en attente en JSON (au lieu d'une page HTML) ;
+ * les autres messages restent pour la page suivante.
+ */
+/** Connexion par QR Code et appareils connectés : tables absentes = fonctionnalité indisponible (sans erreur SQL). */
+$commonQrDisponible = function (bool $json = false) use ($commonJson): void {
+    if ((new DeviceController())->disponible()) {
+        return;
+    }
+    $message = "La connexion par QR Code n'est pas encore disponible : la base de données doit être mise à jour.";
+    if ($json) {
+        $commonJson(['ok' => false, 'message' => $message], 503);
+    }
+    AuthController::flash('info', $message);
+    header('Location: ' . url(AuthController::currentUser() !== null ? 'mon-compte' : 'connexion'));
+    exit;
+};
+
+$commonPostOnly = function () use ($commonJson): void {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        $message = 'Requête invalide. Rechargez la page.';
+        foreach (AuthController::takeFlashes() as $flash) {
+            if ($flash['type'] === 'error') {
+                $message = $flash['message'];
+            } else {
+                AuthController::flash($flash['type'], $flash['message']);
+            }
+        }
+        $commonJson(['ok' => false, 'message' => $message], 405);
+    }
+};
+
 return [
 
     // ---------------- PAGES PUBLIQUES ----------------
@@ -74,6 +118,7 @@ return [
                 exit;
             }
         }
+        $qrDisponible = (new DeviceController())->disponible();   // bouton « Se connecter avec QR Code »
         require __DIR__ . '/../views/frontoffice/pages/auth/connexion.php';
     },
 
@@ -168,6 +213,10 @@ return [
         $visages = new VisageController();
         $visageDisponible = $visages->disponible();
         $visageActif = $visageDisponible && $visages->aUnVisage($user->getIdUtilisateur());
+        // « Appareils connectés » : section masquée si les tables n'existent pas encore
+        $appareils = new DeviceController();
+        $appareilsDisponible = $appareils->disponible();
+        $devices = $appareilsDisponible ? $appareils->listActive($user->getIdUtilisateur()) : [];
         require __DIR__ . '/../views/frontoffice/pages/compte/mon-compte.php';
     },
 
@@ -229,6 +278,101 @@ return [
             AuthController::flash($ok ? 'success' : 'info', $ok ? 'Reconnaissance faciale désactivée : votre visage a été effacé.' : 'La reconnaissance faciale n\'était pas activée.');
         }
         header('Location: ' . url('mon-compte'));
+        exit;
+    },
+
+    // ================================================================
+    // CONNEXION PAR QR CODE (principe de WhatsApp Web) — QrLoginController
+    // Nouvel appareil   : qr-connexion (page) → qr-init (POST) → qr-statut (GET, toutes les 2 s)
+    // Appareil connecté : appareils (page de scan) → qr-scan → qr-confirmer / qr-refuser (POST)
+    // Le jeton CSRF est vérifié par index.php ET par QrLoginController.
+    // ================================================================
+    'qr-connexion' => function () use ($commonQrDisponible): void {
+        $commonQrDisponible();
+        if (($user = AuthController::currentUser()) !== null) {
+            header('Location: ' . url(AuthController::homeFor($user)));
+            exit;
+        }
+        require __DIR__ . '/../views/frontoffice/pages/auth/qr-connexion.php';
+    },
+
+    'qr-init' => function () use ($commonJson, $commonPostOnly, $commonQrDisponible): void {
+        $commonPostOnly();
+        $commonQrDisponible(true);
+        if (AuthController::currentUser() !== null) {
+            $commonJson(['ok' => false, 'message' => 'Vous êtes déjà connecté sur cet appareil.'], 409);
+        }
+        $commonJson((new QrLoginController())->init($_POST));
+    },
+
+    'qr-statut' => function () use ($commonJson, $commonQrDisponible): void {
+        $commonQrDisponible(true);
+        if (($user = AuthController::currentUser()) !== null) {
+            $commonJson(['ok' => true, 'statut' => 'deja_connecte', 'redirect' => url(AuthController::homeFor($user))]);
+        }
+        $commonJson((new QrLoginController())->status());
+    },
+
+    'appareils' => function () use ($commonQrDisponible): void {
+        AuthController::requireAuth();
+        $commonQrDisponible();
+        $user = AuthController::currentUser();
+        require __DIR__ . '/../views/frontoffice/pages/compte/appareils.php';
+    },
+
+    'qr-scan' => function () use ($commonJson, $commonPostOnly, $commonQrDisponible): void {
+        $commonPostOnly();
+        $commonQrDisponible(true);
+        if (($user = AuthController::currentUser()) === null) {
+            $commonJson(['ok' => false, 'message' => 'Votre session a expiré. Reconnectez-vous.', 'login' => url('connexion')], 401);
+        }
+        $commonJson((new QrLoginController())->scan($user, $_POST));
+    },
+
+    'qr-confirmer' => function () use ($commonJson, $commonPostOnly, $commonQrDisponible): void {
+        $commonPostOnly();
+        $commonQrDisponible(true);
+        if (($user = AuthController::currentUser()) === null) {
+            $commonJson(['ok' => false, 'message' => 'Votre session a expiré. Reconnectez-vous.', 'login' => url('connexion')], 401);
+        }
+        $commonJson((new QrLoginController())->decide($user, $_POST, true));
+    },
+
+    'qr-refuser' => function () use ($commonJson, $commonPostOnly, $commonQrDisponible): void {
+        $commonPostOnly();
+        $commonQrDisponible(true);
+        if (($user = AuthController::currentUser()) === null) {
+            $commonJson(['ok' => false, 'message' => 'Votre session a expiré. Reconnectez-vous.', 'login' => url('connexion')], 401);
+        }
+        $commonJson((new QrLoginController())->decide($user, $_POST, false));
+    },
+
+    // ---------------- APPAREILS CONNECTÉS : déconnexion à distance (POST + jeton CSRF) — DeviceController ----------------
+    'appareil-deconnecter' => function () use ($commonQrDisponible): void {
+        AuthController::requireAuth();
+        $commonQrDisponible();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $id = $_POST['id_appareil'] ?? '';
+            $id = is_string($id) && ctype_digit($id) ? (int) $id : 0;   // une liste (id_appareil[]=…) ne vaut jamais 1
+            $ok = $id > 0 && (new DeviceController())->revoke(AuthController::currentUser(), $id);
+            AuthController::flash($ok ? 'success' : 'error', $ok
+                ? "L'appareil a été déconnecté."
+                : 'Appareil introuvable ou déjà déconnecté.');
+        }
+        header('Location: ' . url('mon-compte', [], 'appareils'));
+        exit;
+    },
+
+    'appareils-deconnecter-autres' => function () use ($commonQrDisponible): void {
+        AuthController::requireAuth();
+        $commonQrDisponible();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $n = (new DeviceController())->revokeOthers(AuthController::currentUser()->getIdUtilisateur());
+            AuthController::flash('success', $n > 0
+                ? ($n === 1 ? 'Un autre appareil a été déconnecté.' : $n . ' autres appareils ont été déconnectés.')
+                : "Aucun autre appareil n'était connecté.");
+        }
+        header('Location: ' . url('mon-compte', [], 'appareils'));
         exit;
     },
 
