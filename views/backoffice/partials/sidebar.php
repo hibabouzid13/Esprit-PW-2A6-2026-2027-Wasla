@@ -43,6 +43,7 @@ $groups = [
         'icon'  => 'home',
         'links' => [
             ['admin-refuges', 'Refuges à valider'],
+            ['admin-reservations', 'Réservations des refuges'],
             ['admin-entreprises', 'Comptes entreprises', ['admin-entreprise-form', 'admin-entreprise-voir']],
         ],
     ],

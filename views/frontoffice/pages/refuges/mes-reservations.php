@@ -38,41 +38,29 @@ ob_start();
 
     <section class="page-section page-section--soft">
       <div class="container">
-        <article class="card">
-          <div class="card__header">
-            <h2 class="card__title">Historique (<?= count($reservations) ?>)</h2>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr><th>Lieu</th><th>Date</th><th>Personnes</th><th>Besoins</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr>
-              </thead>
-              <tbody>
-<?php if ($reservations === []): ?>
-                <tr class="data-table__empty"><td colspan="6">Aucune réservation pour le moment. <a href="<?= url('refuges') ?>">Trouver un lieu d'accueil</a></td></tr>
-<?php endif; ?>
-<?php foreach ($reservations as $r): [$label, $badge] = $statutLabels[$r->getStatut()] ?? [$r->getStatut(), 'nodata']; ?>
-                <tr>
-                  <td><strong><?= e($r->getNomRefuge()) ?></strong><br><small><?= e($r->getAdresseRefuge()) ?>, <?= e($r->getNomZone()) ?></small></td>
-                  <td><?= e(dateFr($r->getDateReservation(), true)) ?></td>
-                  <td><?= $r->getNombrePersonnes() ?></td>
-                  <td><?= e(implode(', ', array_map(fn ($b) => $besoinsLabels[$b] ?? $b, $r->getBesoins())) ?: '—') ?></td>
-                  <td><span class="status-badge status-badge--<?= $badge ?>"><?= e($label) ?></span></td>
-                  <td>
-<?php if ($r->isActive()): ?>
-                    <form method="post" action="<?= url('reservation-annuler') ?>" data-confirm="Annuler cette réservation ? Les places seront libérées.">
-                      <?= csrfField() ?>
-                      <input type="hidden" name="id" value="<?= $r->getIdReservation() ?>">
-                      <button class="btn btn--ghost btn--sm" type="submit">Annuler</button>
-                    </form>
-<?php endif; ?>
-                  </td>
-                </tr>
-<?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-        </article>
+<article class="card">
+  <div class="card__header"><h2 class="card__title">Historique (<?= count($reservations) ?>)</h2></div>
+  <div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Refuge</th><th>Gouvernorat</th><th>Horaires</th><th>Date</th><th>Personnes</th><th>Besoins</th><th>Statut</th><th>Actions</th></tr></thead>
+    <tbody>
+    <?php if (!$reservations): ?><tr><td colspan="8">Aucune réservation.</td></tr><?php endif; ?>
+    <?php foreach ($reservations as $r): [$label, $badge] = $statutLabels[$r->getStatut()]; ?>
+      <tr><td><strong><?= e((string) $r->getNomRefuge()) ?></strong><br><?= e((string) $r->getAdresseRefuge()) ?></td>
+      <td><?= e((string) $r->getNomZone()) ?></td><td><?= e((string) $r->getHorairesRefuge()) ?></td>
+      <td><?= e(dateFr($r->getDateReservation(), true)) ?></td><td><?= $r->getNombrePersonnes() ?></td>
+      <td><?= e(implode(', ', array_map(fn ($b) => $besoinsLabels[$b] ?? $b, $r->getBesoins())) ?: '—') ?></td>
+      <td><span class="status-badge status-badge--<?= $badge ?>"><?= e($label) ?></span></td>
+      <td><div class="svc-actions">
+        <?php if ($r->getStatut() === 'en_attente'): ?><a class="btn btn--outline btn--sm" href="<?= url('reservation-modifier', ['id' => $r->getIdReservation()]) ?>">Modifier</a><?php endif; ?>
+        <?php if ($r->isActive()): ?>
+          <form method="post" action="<?= url('reservation-annuler') ?>" data-confirm="Annuler cette réservation ?"><?= csrfField() ?><input type="hidden" name="id" value="<?= $r->getIdReservation() ?>"><button class="btn btn--ghost btn--sm" type="submit">Annuler</button></form>
+        <?php elseif (in_array($r->getStatut(), ['annulee', 'terminee'], true)): ?>
+          <form method="post" action="<?= url('reservation-supprimer') ?>" data-confirm="Supprimer cette réservation ?"><?= csrfField() ?><input type="hidden" name="id" value="<?= $r->getIdReservation() ?>"><button class="btn btn--ghost btn--sm" type="submit">Supprimer</button></form>
+        <?php endif; ?>
+      </div></td></tr>
+    <?php endforeach; ?>
+    </tbody></table></div>
+</article>
       </div>
     </section>
   </main>
