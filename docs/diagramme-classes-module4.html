@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>WASLA — Diagramme de classes du Module 4</title>
+<style>
+  body{margin:0;padding:28px;background:#f6f9fb;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#0f2a3d}
+  h1{text-align:center;margin:0 0 4px;font-size:22px}
+  h2{font-size:16px;margin:34px 0 10px;color:#0f4c75;border-bottom:2px solid #dbe4ea;padding-bottom:6px}
+  .sub{text-align:center;color:#5b6b78;font-size:13px}
+  .card{background:#fff;border:1px solid #dbe4ea;border-radius:12px;padding:18px;overflow-x:auto}
+  .note{font-size:12.5px;color:#5b6b78;margin:8px 2px 0;line-height:1.5}
+  code{background:#eef3f6;padding:1px 4px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>WASLA — Diagramme de classes du Module 4</h1>
+<div class="sub">Assistance d'urgence, solaire &amp; fournisseurs · Bechir Hellali · PW 2A6, Esprit 2026-2027</div>
+
+<h2>1. Classes entités (Model)</h2>
+<div class="card">
+<pre class="mermaid">
+classDiagram
+direction LR
+
+class UserModel {
+  -int idUtilisateur
+  -string nom
+  -string prenom
+  -string email
+  -string telephone
+  -string motDePasse
+  -string role
+  -string statutCompte
+  -int idZone
+  -string adresse
+  -string nomOrganisation
+  -string matriculeFiscal
+  -string secteurActivite
+  -string specialite
+  -string description
+  -bool compteVerifie
+  -float noteMoyenne
+  -string dateInscription
+  -string derniereConnexion
+  +ROLES$
+  +SPECIALITES$
+  +__construct()
+  +fromArray(array row)$ UserModel
+  +getters() / setters()
+}
+
+class ZoneModel {
+  -int idZone
+  -string nomZone
+  -string typeZone
+  -int idZoneParent
+  +__construct()
+  +fromArray(array row)$ ZoneModel
+  +getters() / setters()
+}
+
+class DemandeAssistanceModel {
+  -int idDemande
+  -int idUtilisateur
+  -string sens
+  -string categorie
+  -string titre
+  -string description
+  -int idZone
+  -string quartier
+  -string urgence
+  -int idFournisseur
+  -string dateSouhaitee
+  -string creneau
+  -string telephone
+  -string statut
+  -string dateCreation
+  +SENS$
+  +CATEGORIES$
+  +URGENCES$
+  +CRENEAUX$
+  +STATUTS$
+  +__construct()
+  +fromArray(array row)$ DemandeAssistanceModel
+  +getters() / setters()
+}
+
+class ReponseModel {
+  -int idReponse
+  -int idDemande
+  -int idUtilisateur
+  -int idInstallation
+  -string message
+  -string statut
+  -string dateReponse
+  +STATUTS$
+  +__construct()
+  +fromArray(array row)$ ReponseModel
+  +getters() / setters()
+}
+
+class InstallationSolaireModel {
+  -int idInstallation
+  -int idUtilisateur
+  -int idZone
+  -string adresse
+  -float puissanceKwc
+  -float capaciteBatterieKwh
+  -int placesRecharge
+  -bool disponible
+  -string dateCreation
+  +DISPONIBILITES$
+  +__construct()
+  +fromArray(array row)$ InstallationSolaireModel
+  +getters() / setters()
+}
+
+class PersonnePrioritaireModel {
+  -int idPersonne
+  -int idUtilisateur
+  -string pourQui
+  -string nom
+  -string prenom
+  -int anneeNaissance
+  -string lien
+  -string telephone
+  -int idZone
+  -string quartier
+  -string adresse
+  -string besoin
+  -string ressource
+  -int autonomieHeures
+  -string priorite
+  -string description
+  -string contactUrgenceNom
+  -string contactUrgenceTel
+  -bool consentement
+  -string statut
+  -string dateCreation
+  +POUR_QUI$
+  +BESOINS$
+  +RESSOURCES$
+  +PRIORITES$
+  +STATUTS$
+  +__construct()
+  +fromArray(array row)$ PersonnePrioritaireModel
+  +getters() / setters()
+}
+
+UserModel "1" --> "0..*" DemandeAssistanceModel : publie (auteur)
+UserModel "0..1" --> "0..*" DemandeAssistanceModel : est sollicité (fournisseur)
+DemandeAssistanceModel "1" *-- "0..*" ReponseModel : reçoit
+UserModel "1" --> "0..*" ReponseModel : répond
+UserModel "1" --> "0..*" InstallationSolaireModel : possède (propriétaire)
+InstallationSolaireModel "0..1" --> "0..*" ReponseModel : proposée dans
+UserModel "1" --> "0..*" PersonnePrioritaireModel : déclare
+ZoneModel "1" --> "0..*" DemandeAssistanceModel : localise
+ZoneModel "1" --> "0..*" InstallationSolaireModel : localise
+ZoneModel "1" --> "0..*" PersonnePrioritaireModel : localise
+ZoneModel "0..1" --> "0..*" UserModel : habite
+ZoneModel "0..1" --> "0..*" ZoneModel : parent
+</pre>
+</div>
+<p class="note">
+Composition <code>DemandeAssistance ◆── Reponse</code> : supprimer une demande supprime ses réponses (<code>ON DELETE CASCADE</code>).
+Fournisseur, bénévole et propriétaire sont des <b>rôles</b> de <code>UserModel</code> (colonne <code>role</code>), pas des classes séparées.
+Les champs d'affichage issus des jointures (<code>nomZone</code>, <code>auteurNom</code>, <code>nbReponses</code>…) sont omis pour la lisibilité.
+</p>
+
+<h2>2. Classes contrôleurs (Controller)</h2>
+<div class="card">
+<pre class="mermaid">
+classDiagram
+direction TB
+
+class Controller {
+  &lt;&lt;abstract&gt;&gt;
+  #PDO db
+  +__construct()
+  #validate(array data, array rules) array
+  #redirect(string action, array params) void
+}
+
+class DemandeAssistanceController {
+  +HELPER_ROLES$
+  +FRONT_ROLES$
+  -OPEN_STATUTS$
+  +findById(int id) DemandeAssistanceModel
+  +getRelais(array filters, int idUser) array
+  +getAll(array filters) array
+  +createRelais(array post, UserModel user) array
+  +createDemandeFournisseur(array post, UserModel user) array
+  +update(DemandeAssistanceModel d, array post, UserModel user) array
+  +delete(DemandeAssistanceModel d, UserModel user) bool
+  +changeStatut(DemandeAssistanceModel d, string statut, UserModel u) string
+  +canEdit() / canDelete() / isOwner() bool
+  +findReponse(int id) ReponseModel
+  +getReponses(int idDemande) array
+  +addReponse(DemandeAssistanceModel d, array post, UserModel u) array
+  +changeReponseStatut(ReponseModel r, string statut, UserModel u) string
+  +deleteReponse(ReponseModel r, UserModel u) string
+  -insert(DemandeAssistanceModel d) int
+  -notify(int idUser, string titre, string message, string lien) void
+}
+
+class FournisseurController {
+  +rules(string context)$ array
+  +find(int id) UserModel
+  +search(array filters) array
+  +getPublics(array filters) array
+  +register(array post) array
+  +adminCreate(array post) array
+  +adminUpdate(UserModel f, array post) array
+  +updateProfil(UserModel current, array post) array
+  +changePassword(UserModel current, array post) array
+  +delete(int id) string
+  +deleteOwn(UserModel current, array post) array
+  +donneesLiees(int id) array
+  -insert(array post, string context) array
+}
+
+class CompteSolidaireController {
+  +ROLES$
+  +rules(bool isNew)$ array
+  +find(int id) UserModel
+  +search(array filters) array
+  +create(array post) array
+  +update(UserModel compte, array post) array
+  +attribuer(array post) array
+  +retirer(UserModel compte) string
+  +changePassword(UserModel current, array post) array
+  +delete(int id) string
+  -countInstallations(int id) int
+  -notify(...) void
+}
+
+class InstallationSolaireController {
+  +OWNER_ROLE$
+  +rules()$ array
+  +findById(int id) InstallationSolaireModel
+  +getMine(int idUser) array
+  +getAll(array filters) array
+  +getReponsesLiees(int idInstallation) array
+  +create(array post, UserModel user) array
+  +update(InstallationSolaireModel i, array post, UserModel user) array
+  +delete(InstallationSolaireModel i, UserModel user) string
+  +canManage() / isOwner() bool
+  -fill(InstallationSolaireModel i, array post) array
+  -notify(...) void
+}
+
+class PersonnePrioritaireController {
+  +DECLARANT_ROLES$
+  -EDITABLE_STATUTS$
+  +rules(bool isNew)$ array
+  +findById(int id) PersonnePrioritaireModel
+  +getMine(int idUser) array
+  +getAll(array filters) array
+  +create(array post, UserModel user) array
+  +update(PersonnePrioritaireModel p, array post, UserModel user) array
+  +changeStatut(PersonnePrioritaireModel p, string statut, string priorite, UserModel admin) string
+  +delete(PersonnePrioritaireModel p, UserModel user) bool
+  +canEdit() / canDelete() / isOwner() bool
+  +masquerNom(string prenom, string nom)$ string
+  +masquerTelephone(string tel)$ string
+  -fill(PersonnePrioritaireModel p, array post, bool isNew) array
+  -notify(...) void
+}
+
+class Database {
+  &lt;&lt;Singleton&gt;&gt;
+  +getConnexion()$ PDO
+}
+
+Controller <|-- DemandeAssistanceController
+Controller <|-- FournisseurController
+Controller <|-- CompteSolidaireController
+Controller <|-- InstallationSolaireController
+Controller <|-- PersonnePrioritaireController
+Controller ..> Database : utilise
+
+DemandeAssistanceController ..> DemandeAssistanceModel
+DemandeAssistanceController ..> ReponseModel
+FournisseurController ..> UserModel
+CompteSolidaireController ..> UserModel
+InstallationSolaireController ..> InstallationSolaireModel
+PersonnePrioritaireController ..> PersonnePrioritaireModel
+</pre>
+</div>
+<p class="note">
+Héritage : chaque contrôleur hérite de <code>Controller</code> (connexion <code>$db</code> via le Singleton <code>Database</code>, <code>validate()</code>, <code>redirect()</code>).
+Flèches pointillées = dépendance : le contrôleur crée et manipule les objets du modèle (<code>Model::fromArray($row)</code>).
+</p>
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "strict",
+    themeVariables: { fontFamily: "Inter, Segoe UI, Arial", fontSize: "13px" } });
+</script>
+</body>
+</html>

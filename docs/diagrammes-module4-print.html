@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8">
+<title>WASLA — Module 4 : diagrammes de conception</title>
+<style>
+
+  :root{
+    --ink:#0f2a3d; --muted:#5b6b78; --line:#9fb3c2; --bg:#f6f9fb;
+    --root:#0f4c75; --c1:#1b7f79; --c2:#c06c00; --c3:#6a4fb3; --c4:#d4a017; --c5:#c0392b;
+  }
+  *{box-sizing:border-box}
+  
+  h1{margin:0 0 4px;text-align:center;font-size:22px}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
+  .tree{display:flex;flex-direction:column;align-items:center;min-width:1480px}
+  .root{background:var(--root);color:#fff;border-radius:12px;padding:14px 28px;text-align:center;box-shadow:0 4px 12px rgba(15,76,117,.25)}
+  .root b{display:block;font-size:17px}
+  .root span{font-size:12px;opacity:.85}
+  .vline{width:2px;height:22px;background:var(--line)}
+  .branches{display:flex;gap:18px;position:relative;padding-top:22px}
+  .branches::before{content:"";position:absolute;top:0;left:calc(10% - 3px);right:calc(10% - 3px);height:2px;background:var(--line)}
+  .col{width:280px;display:flex;flex-direction:column;align-items:center;position:relative}
+  .col::before{content:"";position:absolute;top:-22px;left:50%;width:2px;height:22px;background:var(--line)}
+  .head{width:100%;color:#fff;border-radius:10px;padding:10px 12px;text-align:center}
+  .head b{display:block;font-size:14.5px}
+  .head small{display:block;font-size:11px;opacity:.9;margin-top:3px;font-family:Consolas,monospace}
+  .box{width:100%;background:#fff;border:1px solid #dbe4ea;border-left:4px solid var(--c);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:12.3px;line-height:1.45}
+  .box h4{margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
+  .box ul{margin:0;padding-left:16px}
+  .box li{margin:1px 0}
+  .flow{font-family:Consolas,monospace;font-size:11.3px;color:var(--ink)}
+  .c1{--c:var(--c1)} .c1 .head{background:var(--c1)}
+  .c2{--c:var(--c2)} .c2 .head{background:var(--c2)}
+  .c3{--c:var(--c3)} .c3 .head{background:var(--c3)}
+  .c4{--c:#a77d00} .c4 .head{background:var(--c4)}
+  .c5{--c:var(--c5)} .c5 .head{background:var(--c5)}
+  .footer{display:flex;gap:18px;margin-top:30px;min-width:1480px;justify-content:center}
+  .panel{background:#fff;border:1px solid #dbe4ea;border-radius:10px;padding:12px 16px;font-size:12.3px;line-height:1.5}
+  .panel h3{margin:0 0 6px;font-size:13px;color:var(--root)}
+  .panel code{font-size:11.5px;background:#eef3f6;padding:1px 4px;border-radius:4px}
+  .roles span{display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:20px;background:#eef3f6;font-size:11.5px}
+
+
+  
+  h1{text-align:center;margin:0 0 4px;font-size:22px}
+  h2{font-size:16px;margin:34px 0 10px;color:#0f4c75;border-bottom:2px solid #dbe4ea;padding-bottom:6px}
+  .sub{text-align:center;color:#5b6b78;font-size:13px}
+  .card{background:#fff;border:1px solid #dbe4ea;border-radius:12px;padding:18px;overflow-x:auto}
+  .note{font-size:12.5px;color:#5b6b78;margin:8px 2px 0;line-height:1.5}
+  code{background:#eef3f6;padding:1px 4px;border-radius:4px;font-size:12px}
+
+
+  
+  h1{text-align:center;margin:0 0 4px;font-size:22px}
+  .sub{text-align:center;color:#5b6b78;font-size:13px;margin-bottom:16px}
+  .card{background:#fff;border:1px solid #dbe4ea;border-radius:12px;padding:12px;overflow-x:auto}
+  .note{font-size:12.5px;color:#5b6b78;margin:10px 4px 0;line-height:1.55}
+  code{background:#eef3f6;padding:1px 4px;border-radius:4px;font-size:12px}
+  svg text{font-family:Inter,"Segoe UI",Arial,sans-serif}
+
+@page land { size: A3 landscape; margin: 10mm; }
+@page port { size: A3 portrait; margin: 10mm; }
+html,body{margin:0;padding:0;background:#fff;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#0f2a3d;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+section.page{break-before:page;padding:0;overflow:hidden}
+section.page:first-of-type{break-before:auto}
+section.land{height:270mm} section.port{height:392mm}
+section.land{page:land} section.port{page:port}
+.cover{height:255mm;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.cover h1{font-size:40px;margin:0 0 12px;color:#0f4c75}
+.cover .t2{font-size:22px;margin-bottom:30px}
+.cover ol{text-align:left;font-size:18px;line-height:1.9}
+.cover .meta{margin-top:40px;color:#5b6b78;font-size:15px}
+.tree,.footer{min-width:0 !important}
+.org-wrap{zoom:.78}
+.card{border:none;padding:0;overflow:visible}
+.mermaid svg{max-width:100% !important;max-height:190mm;height:auto}
+#uc{min-width:0 !important;width:auto !important;height:318mm !important;margin:0 auto}
+h2{margin-top:6px}
+.mermaidTooltip{display:none !important}
+</style></head><body>
+<section class="page land cover">
+  <h1>WASLA — Module 4</h1>
+  <div class="t2">Assistance d'urgence, solaire &amp; fournisseurs<br>Diagrammes de conception</div>
+  <ol>
+    <li>Organigramme du module</li>
+    <li>Diagramme de classes — entités (Model)</li>
+    <li>Diagramme de classes — contrôleurs (Controller)</li>
+    <li>Diagramme de cas d'utilisation</li>
+  </ol>
+  <div class="meta">Bechir Hellali · PW 2A6 · Esprit 2026-2027</div>
+</section>
+<section class="page land"><div class="org-wrap">
+<h1>WASLA — Organigramme du Module 4</h1>
+<div class="sub">Assistance d'urgence, solaire &amp; fournisseurs · Bechir Hellali · PW 2A6, Esprit 2026-2027</div>
+
+<div class="tree">
+  <div class="root">
+    <b>Module 4 — Assistance d'urgence, solaire &amp; fournisseurs</b>
+    <span>routes/module4.php · 39 actions · MVC PHP natif + PDO + MySQL</span>
+  </div>
+  <div class="vline"></div>
+
+  <div class="branches">
+
+    <!-- 1. Demandes -->
+    <div class="col c1">
+      <div class="head"><b>Demandes d'assistance &amp; réponses</b><small>DemandeAssistanceController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Relais de voisinage (demande / offre)</li>
+        <li>Demande d'intervention à un fournisseur</li>
+        <li>Répondre à une demande (bénévole, fournisseur, propriétaire)</li>
+        <li>Modifier, changer le statut, supprimer</li>
+        <li>Accepter / refuser une réponse</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>admin-demandes : liste filtrée</li>
+        <li>admin-demande : fiche + réponses</li>
+      </ul></div>
+      <div class="box"><h4>Cycle de vie</h4>
+        <div class="flow">Demande : ouverte → prise_en_charge → resolue | annulee</div>
+        <div class="flow">Réponse : proposee → acceptee | refusee</div>
+      </div>
+      <div class="box"><h4>Tables</h4><ul><li>demande_assistance</li><li>reponse</li><li>notification</li></ul></div>
+    </div>
+
+    <!-- 2. Fournisseurs -->
+    <div class="col c2">
+      <div class="head"><b>Comptes fournisseurs</b><small>FournisseurController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Inscription (compte actif, non vérifié)</li>
+        <li>Profil : consulter / modifier</li>
+        <li>Changer le mot de passe</li>
+        <li>Supprimer (ou désactiver) son compte</li>
+        <li>Annuaire public des fournisseurs</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>Liste : recherche, spécialité, statut, vérification</li>
+        <li>Fiche + données liées</li>
+        <li>Créer / modifier</li>
+        <li>Vérifier / retirer la vérification</li>
+        <li>Suspendre / réactiver · Supprimer</li>
+      </ul></div>
+      <div class="box"><h4>Spécialités</h4>
+        <div class="flow">electricien · plombier · maintenance · solaire · hydraulique</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>utilisateur (role = fournisseur)</li></ul></div>
+    </div>
+
+    <!-- 3. Solidaires -->
+    <div class="col c3">
+      <div class="head"><b>Comptes solidaires</b><small>CompteSolidaireController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Bénévole / propriétaire : changer son mot de passe</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>Liste : filtres rôle / statut, recherche</li>
+        <li>Fiche + données liées</li>
+        <li>Créer / modifier un compte</li>
+        <li>Attribuer le rôle à un citoyen</li>
+        <li>Retirer le rôle (refusé s'il a des installations)</li>
+        <li>Suspendre / réactiver · Supprimer</li>
+      </ul></div>
+      <div class="box"><h4>Rôles gérés</h4>
+        <div class="flow">citoyen ⇄ benevole | proprietaire</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>utilisateur (role = benevole | proprietaire)</li></ul></div>
+    </div>
+
+    <!-- 4. Installations -->
+    <div class="col c4">
+      <div class="head"><b>Installations solaires</b><small>InstallationSolaireController</small></div>
+      <div class="box"><h4>Front Office (propriétaire)</h4><ul>
+        <li>Lister / ajouter ses installations</li>
+        <li>Modifier ses installations</li>
+        <li>Changer la disponibilité</li>
+        <li>Supprimer (refusé si une demande en cours en dépend)</li>
+        <li>Proposer une recharge dans une réponse</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>admin-installations : liste filtrée</li>
+        <li>admin-installation : fiche + réponses liées</li>
+        <li>Disponibilité · Suppression</li>
+      </ul></div>
+      <div class="box"><h4>Sécurité métier</h4>
+        <div class="flow">Transaction + SELECT … FOR UPDATE · CHECK puissance_kwc &gt; 0</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>installation_solaire</li></ul></div>
+    </div>
+
+    <!-- 5. Priorité santé -->
+    <div class="col c5">
+      <div class="head"><b>Priorité santé</b><small>PersonnePrioritaireController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Page publique « Priorité santé »</li>
+        <li>Déclarer une personne (moi / un proche)</li>
+        <li>Suivre ses déclarations</li>
+        <li>Modifier (en attente ou vérifiée)</li>
+        <li>Supprimer à tout moment</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>Liste filtrée (nom et téléphone masqués)</li>
+        <li>Fiche complète</li>
+        <li>Vérifier, suivre, ajuster la priorité</li>
+        <li>Supprimer</li>
+      </ul></div>
+      <div class="box"><h4>Cycle de vie</h4>
+        <div class="flow">en_attente → verifiee → en_cours → resolue</div>
+        <div class="flow">Priorité : moderee | elevee | critique</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>personne_prioritaire</li></ul></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="footer">
+  <div class="panel" style="width:470px">
+    <h3>Acteurs</h3>
+    <div class="roles"><span>Visiteur</span><span>Citoyen</span><span>Fournisseur</span><span>Bénévole</span><span>Propriétaire solaire</span><span>Administrateur</span></div>
+  </div>
+  <div class="panel" style="width:520px">
+    <h3>Parcours d'une requête (MVC)</h3>
+    <code>index.php?action=…</code> → contrôle CSRF → <code>routes/module4.php</code> (requireRole) → Contrôleur (validation, SQL préparé) → Modèle (<code>fromArray</code>) → Vue (<code>e()</code>) → <code>layout.php</code>
+  </div>
+  <div class="panel" style="width:450px">
+    <h3>Relations principales</h3>
+    utilisateur 1─&lt; demande_assistance, reponse, installation_solaire, personne_prioritaire<br>
+    demande_assistance 1─&lt; reponse <small>(CASCADE)</small><br>
+    installation_solaire 1─&lt; reponse.id_installation <small>(SET NULL)</small>
+  </div>
+</div>
+</div></section>
+<section class="page land">
+<h1>WASLA — Diagramme de classes du Module 4</h1>
+<div class="sub">Assistance d'urgence, solaire &amp; fournisseurs · Bechir Hellali · PW 2A6, Esprit 2026-2027</div>
+
+<h2>1. Classes entités (Model)</h2>
+<div class="card">
+<pre class="mermaid">
+classDiagram
+direction LR
+
+class UserModel {
+  -int idUtilisateur
+  -string nom
+  -string prenom
+  -string email
+  -string telephone
+  -string motDePasse
+  -string role
+  -string statutCompte
+  -int idZone
+  -string adresse
+  -string nomOrganisation
+  -string matriculeFiscal
+  -string secteurActivite
+  -string specialite
+  -string description
+  -bool compteVerifie
+  -float noteMoyenne
+  -string dateInscription
+  -string derniereConnexion
+  +ROLES$
+  +SPECIALITES$
+  +__construct()
+  +fromArray(array row)$ UserModel
+  +getters() / setters()
+}
+
+class ZoneModel {
+  -int idZone
+  -string nomZone
+  -string typeZone
+  -int idZoneParent
+  +__construct()
+  +fromArray(array row)$ ZoneModel
+  +getters() / setters()
+}
+
+class DemandeAssistanceModel {
+  -int idDemande
+  -int idUtilisateur
+  -string sens
+  -string categorie
+  -string titre
+  -string description
+  -int idZone
+  -string quartier
+  -string urgence
+  -int idFournisseur
+  -string dateSouhaitee
+  -string creneau
+  -string telephone
+  -string statut
+  -string dateCreation
+  +SENS$
+  +CATEGORIES$
+  +URGENCES$
+  +CRENEAUX$
+  +STATUTS$
+  +__construct()
+  +fromArray(array row)$ DemandeAssistanceModel
+  +getters() / setters()
+}
+
+class ReponseModel {
+  -int idReponse
+  -int idDemande
+  -int idUtilisateur
+  -int idInstallation
+  -string message
+  -string statut
+  -string dateReponse
+  +STATUTS$
+  +__construct()
+  +fromArray(array row)$ ReponseModel
+  +getters() / setters()
+}
+
+class InstallationSolaireModel {
+  -int idInstallation
+  -int idUtilisateur
+  -int idZone
+  -string adresse
+  -float puissanceKwc
+  -float capaciteBatterieKwh
+  -int placesRecharge
+  -bool disponible
+  -string dateCreation
+  +DISPONIBILITES$
+  +__construct()
+  +fromArray(array row)$ InstallationSolaireModel
+  +getters() / setters()
+}
+
+class PersonnePrioritaireModel {
+  -int idPersonne
+  -int idUtilisateur
+  -string pourQui
+  -string nom
+  -string prenom
+  -int anneeNaissance
+  -string lien
+  -string telephone
+  -int idZone
+  -string quartier
+  -string adresse
+  -string besoin
+  -string ressource
+  -int autonomieHeures
+  -string priorite
+  -string description
+  -string contactUrgenceNom
+  -string contactUrgenceTel
+  -bool consentement
+  -string statut
+  -string dateCreation
+  +POUR_QUI$
+  +BESOINS$
+  +RESSOURCES$
+  +PRIORITES$
+  +STATUTS$
+  +__construct()
+  +fromArray(array row)$ PersonnePrioritaireModel
+  +getters() / setters()
+}
+
+UserModel "1" --> "0..*" DemandeAssistanceModel : publie (auteur)
+UserModel "0..1" --> "0..*" DemandeAssistanceModel : est sollicité (fournisseur)
+DemandeAssistanceModel "1" *-- "0..*" ReponseModel : reçoit
+UserModel "1" --> "0..*" ReponseModel : répond
+UserModel "1" --> "0..*" InstallationSolaireModel : possède (propriétaire)
+InstallationSolaireModel "0..1" --> "0..*" ReponseModel : proposée dans
+UserModel "1" --> "0..*" PersonnePrioritaireModel : déclare
+ZoneModel "1" --> "0..*" DemandeAssistanceModel : localise
+ZoneModel "1" --> "0..*" InstallationSolaireModel : localise
+ZoneModel "1" --> "0..*" PersonnePrioritaireModel : localise
+ZoneModel "0..1" --> "0..*" UserModel : habite
+ZoneModel "0..1" --> "0..*" ZoneModel : parent
+</pre>
+</div>
+<p class="note">
+Composition <code>DemandeAssistance ◆── Reponse</code> : supprimer une demande supprime ses réponses (<code>ON DELETE CASCADE</code>).
+Fournisseur, bénévole et propriétaire sont des <b>rôles</b> de <code>UserModel</code> (colonne <code>role</code>), pas des classes séparées.
+Les champs d'affichage issus des jointures (<code>nomZone</code>, <code>auteurNom</code>, <code>nbReponses</code>…) sont omis pour la lisibilité.
+</p>
+
+</section><section class="page land"><h2>2. Classes contrôleurs (Controller)</h2>
+<div class="card">
+<pre class="mermaid">
+classDiagram
+direction TB
+
+class Controller {
+  &lt;&lt;abstract&gt;&gt;
+  #PDO db
+  +__construct()
+  #validate(array data, array rules) array
+  #redirect(string action, array params) void
+}
+
+class DemandeAssistanceController {
+  +HELPER_ROLES$
+  +FRONT_ROLES$
+  -OPEN_STATUTS$
+  +findById(int id) DemandeAssistanceModel
+  +getRelais(array filters, int idUser) array
+  +getAll(array filters) array
+  +createRelais(array post, UserModel user) array
+  +createDemandeFournisseur(array post, UserModel user) array
+  +update(DemandeAssistanceModel d, array post, UserModel user) array
+  +delete(DemandeAssistanceModel d, UserModel user) bool
+  +changeStatut(DemandeAssistanceModel d, string statut, UserModel u) string
+  +canEdit() / canDelete() / isOwner() bool
+  +findReponse(int id) ReponseModel
+  +getReponses(int idDemande) array
+  +addReponse(DemandeAssistanceModel d, array post, UserModel u) array
+  +changeReponseStatut(ReponseModel r, string statut, UserModel u) string
+  +deleteReponse(ReponseModel r, UserModel u) string
+  -insert(DemandeAssistanceModel d) int
+  -notify(int idUser, string titre, string message, string lien) void
+}
+
+class FournisseurController {
+  +rules(string context)$ array
+  +find(int id) UserModel
+  +search(array filters) array
+  +getPublics(array filters) array
+  +register(array post) array
+  +adminCreate(array post) array
+  +adminUpdate(UserModel f, array post) array
+  +updateProfil(UserModel current, array post) array
+  +changePassword(UserModel current, array post) array
+  +delete(int id) string
+  +deleteOwn(UserModel current, array post) array
+  +donneesLiees(int id) array
+  -insert(array post, string context) array
+}
+
+class CompteSolidaireController {
+  +ROLES$
+  +rules(bool isNew)$ array
+  +find(int id) UserModel
+  +search(array filters) array
+  +create(array post) array
+  +update(UserModel compte, array post) array
+  +attribuer(array post) array
+  +retirer(UserModel compte) string
+  +changePassword(UserModel current, array post) array
+  +delete(int id) string
+  -countInstallations(int id) int
+  -notify(...) void
+}
+
+class InstallationSolaireController {
+  +OWNER_ROLE$
+  +rules()$ array
+  +findById(int id) InstallationSolaireModel
+  +getMine(int idUser) array
+  +getAll(array filters) array
+  +getReponsesLiees(int idInstallation) array
+  +create(array post, UserModel user) array
+  +update(InstallationSolaireModel i, array post, UserModel user) array
+  +delete(InstallationSolaireModel i, UserModel user) string
+  +canManage() / isOwner() bool
+  -fill(InstallationSolaireModel i, array post) array
+  -notify(...) void
+}
+
+class PersonnePrioritaireController {
+  +DECLARANT_ROLES$
+  -EDITABLE_STATUTS$
+  +rules(bool isNew)$ array
+  +findById(int id) PersonnePrioritaireModel
+  +getMine(int idUser) array
+  +getAll(array filters) array
+  +create(array post, UserModel user) array
+  +update(PersonnePrioritaireModel p, array post, UserModel user) array
+  +changeStatut(PersonnePrioritaireModel p, string statut, string priorite, UserModel admin) string
+  +delete(PersonnePrioritaireModel p, UserModel user) bool
+  +canEdit() / canDelete() / isOwner() bool
+  +masquerNom(string prenom, string nom)$ string
+  +masquerTelephone(string tel)$ string
+  -fill(PersonnePrioritaireModel p, array post, bool isNew) array
+  -notify(...) void
+}
+
+class Database {
+  &lt;&lt;Singleton&gt;&gt;
+  +getConnexion()$ PDO
+}
+
+Controller <|-- DemandeAssistanceController
+Controller <|-- FournisseurController
+Controller <|-- CompteSolidaireController
+Controller <|-- InstallationSolaireController
+Controller <|-- PersonnePrioritaireController
+Controller ..> Database : utilise
+
+DemandeAssistanceController ..> DemandeAssistanceModel
+DemandeAssistanceController ..> ReponseModel
+FournisseurController ..> UserModel
+CompteSolidaireController ..> UserModel
+InstallationSolaireController ..> InstallationSolaireModel
+PersonnePrioritaireController ..> PersonnePrioritaireModel
+</pre>
+</div>
+<p class="note">
+Héritage : chaque contrôleur hérite de <code>Controller</code> (connexion <code>$db</code> via le Singleton <code>Database</code>, <code>validate()</code>, <code>redirect()</code>).
+Flèches pointillées = dépendance : le contrôleur crée et manipule les objets du modèle (<code>Model::fromArray($row)</code>).
+</p>
+
+
+</section>
+<section class="page port">
+<h1>WASLA — Diagramme de cas d'utilisation du Module 4</h1>
+<div class="sub">Assistance d'urgence, solaire &amp; fournisseurs · Bechir Hellali · PW 2A6, Esprit 2026-2027</div>
+<div class="card"><svg id="uc" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<p class="note">
+Bénévole, Fournisseur et Propriétaire solaire <b>héritent</b> de Citoyen, qui hérite de Visiteur : ils peuvent aussi faire tous leurs cas d'utilisation.
+Tous les cas d'utilisation des acteurs connectés exigent une session (<code>AuthController::requireRole</code>) : l'authentification fait partie du module commun.
+À chaque changement important (réponse reçue, réponse acceptée, déclaration vérifiée…), le système envoie une notification à l'utilisateur concerné.
+</p>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("uc");
+  const el = (tag, attrs, parent = svg) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    parent.appendChild(n);
+    return n;
+  };
+
+  // ---- Géométrie ----
+  const COL = { L: 600, M: 850, R: 1090 };      // centres des colonnes de cas d'utilisation
+  const RX = { L: 150, M: 95, R: 130 }, RY = 25;
+  const ROW_H = 62, PKG_PAD_TOP = 34, PKG_GAP = 16;
+  const SYS = { x: 410, w: 840 };
+  const LEFT_X = 150, ADMIN_X = 1350;
+
+  // ---- Paquetages et cas d'utilisation ----
+  // col : L (acteurs du Front Office), M (extensions), R (administrateur)
+  const packages = [
+    { titre: "Demandes d'assistance & réponses", color: "#1b7f79", items: [
+      { id: "relais",    col: "L", row: 0, txt: "Consulter le relais de voisinage" },
+      { id: "publier",   col: "L", row: 1, txt: "Publier une demande / offre d'aide" },
+      { id: "interv",    col: "L", row: 2, txt: "Demander une intervention à un fournisseur" },
+      { id: "modDem",    col: "L", row: 3, txt: "Modifier / supprimer sa demande" },
+      { id: "statDem",   col: "L", row: 4, txt: "Changer le statut de sa demande" },
+      { id: "accRep",    col: "L", row: 5, txt: "Accepter / refuser une réponse" },
+      { id: "repondre",  col: "L", row: 6, txt: "Répondre à une demande" },
+      { id: "recharge",  col: "M", row: 6, txt: "Proposer une recharge solaire" },
+      { id: "admDem",    col: "R", row: 0, txt: "Consulter toutes les demandes et réponses" },
+    ]},
+    { titre: "Comptes fournisseurs", color: "#c06c00", items: [
+      { id: "annuaire",  col: "L", row: 0, txt: "Consulter l'annuaire des fournisseurs" },
+      { id: "inscFour",  col: "L", row: 1, txt: "S'inscrire comme fournisseur" },
+      { id: "profil",    col: "L", row: 2, txt: "Gérer son profil (mot de passe, suppression)" },
+      { id: "admFour",   col: "R", row: 0, txt: "Gérer les comptes fournisseurs (CRUD)" },
+      { id: "verifier",  col: "M", row: 1, txt: "Vérifier un fournisseur" },
+      { id: "suspFour",  col: "M", row: 2, txt: "Suspendre / réactiver" },
+    ]},
+    { titre: "Comptes solidaires (bénévoles & propriétaires)", color: "#6a4fb3", items: [
+      { id: "mdpSol",    col: "L", row: 0, txt: "Changer son mot de passe" },
+      { id: "admSol",    col: "R", row: 0, txt: "Gérer les comptes solidaires (CRUD)" },
+      { id: "attrib",    col: "M", row: 1, txt: "Attribuer / retirer un rôle" },
+    ]},
+    { titre: "Installations solaires", color: "#a77d00", items: [
+      { id: "ajoutInst", col: "L", row: 0, txt: "Ajouter une installation solaire" },
+      { id: "modInst",   col: "L", row: 1, txt: "Modifier / supprimer son installation" },
+      { id: "dispo",     col: "L", row: 2, txt: "Changer la disponibilité" },
+      { id: "admInst",   col: "R", row: 0, txt: "Superviser les installations" },
+    ]},
+    { titre: "Priorité santé", color: "#c0392b", items: [
+      { id: "pageSante", col: "L", row: 0, txt: "Consulter la page Priorité santé" },
+      { id: "declarer",  col: "L", row: 1, txt: "Déclarer une personne prioritaire" },
+      { id: "suivreDec", col: "L", row: 2, txt: "Suivre / modifier / supprimer ses déclarations" },
+      { id: "admListe",  col: "R", row: 0, txt: "Consulter les déclarations (données masquées)" },
+      { id: "admVerif",  col: "R", row: 1, txt: "Vérifier, suivre et prioriser une déclaration" },
+    ]},
+  ];
+
+  // Calcul des positions
+  const uc = {};
+  let y = 70;
+  const pkgBoxes = [];
+  for (const p of packages) {
+    const rows = Math.max(...p.items.map(i => i.row)) + 1;
+    const h = PKG_PAD_TOP + rows * ROW_H + 6;
+    pkgBoxes.push({ p, y, h });
+    for (const i of p.items) uc[i.id] = { ...i, cx: COL[i.col], cy: y + PKG_PAD_TOP + i.row * ROW_H + ROW_H / 2, rx: RX[i.col], color: p.color };
+    y += h + PKG_GAP;
+  }
+  const sysBottom = y + 10;
+  const H = sysBottom + 30, W = 1440;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.width = "100%";
+  svg.style.minWidth = "1100px";
+  svg.style.height = "auto";
+  svg.style.display = "block";
+
+  // Marqueurs
+  const defs = el("defs", {});
+  const m1 = el("marker", { id: "open", viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 9, markerHeight: 9, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10", fill: "none", stroke: "#3c5466", "stroke-width": 1.4 }, m1);
+  const m2 = el("marker", { id: "tri", viewBox: "0 0 12 12", refX: 12, refY: 6, markerWidth: 13, markerHeight: 13, orient: "auto" }, defs);
+  el("path", { d: "M0,0 L12,6 L0,12 Z", fill: "#fff", stroke: "#3c5466", "stroke-width": 1.3 }, m2);
+
+  // Système
+  el("rect", { x: SYS.x, y: 30, width: SYS.w, height: sysBottom - 30, rx: 14, fill: "#fbfdfe", stroke: "#0f4c75", "stroke-width": 2 });
+  const st = el("text", { x: SYS.x + SYS.w / 2, y: 54, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "#0f4c75" });
+  st.textContent = "Système WASLA — Module 4";
+
+  // Paquetages
+  for (const b of pkgBoxes) {
+    el("rect", { x: SYS.x + 14, y: b.y, width: SYS.w - 28, height: b.h, rx: 10, fill: b.p.color, "fill-opacity": 0.05, stroke: b.p.color, "stroke-opacity": 0.5, "stroke-dasharray": "5 4" });
+    const t = el("text", { x: SYS.x + 26, y: b.y + 19, "font-size": 12.5, "font-weight": 700, fill: b.p.color });
+    t.textContent = "« " + b.p.titre + " »";
+  }
+
+  // Acteurs
+  const avg = ids => ids.reduce((s, id) => s + uc[id].cy, 0) / ids.length;
+  const actors = {
+    visiteur:     { x: LEFT_X, y: uc.relais.cy + 5,               nom: "Visiteur" },
+    citoyen:      { x: LEFT_X, y: avg(["publier", "accRep"]),     nom: "Citoyen" },
+    fournisseur:  { x: LEFT_X, y: avg(["repondre", "profil"]) + 40, nom: "Fournisseur" },
+    benevole:     { x: LEFT_X, y: uc.mdpSol.cy - 10,              nom: "Bénévole" },
+    proprietaire: { x: LEFT_X, y: avg(["ajoutInst", "dispo"]),    nom: "Propriétaire solaire" },
+    admin:        { x: ADMIN_X, y: avg(["admDem", "admVerif"]),   nom: "Administrateur" },
+  };
+
+  const links = [
+    ["visiteur", "relais"], ["visiteur", "annuaire"], ["visiteur", "inscFour"], ["visiteur", "pageSante"],
+    ["citoyen", "publier"], ["citoyen", "interv"], ["citoyen", "modDem"], ["citoyen", "statDem"], ["citoyen", "accRep"],
+    ["citoyen", "declarer"], ["citoyen", "suivreDec"],
+    ["fournisseur", "repondre"], ["fournisseur", "profil"],
+    ["benevole", "repondre"], ["benevole", "mdpSol"],
+    ["proprietaire", "repondre"], ["proprietaire", "mdpSol"], ["proprietaire", "ajoutInst"], ["proprietaire", "modInst"], ["proprietaire", "dispo"],
+    ["admin", "admDem"], ["admin", "admFour"], ["admin", "admSol"], ["admin", "admInst"], ["admin", "admListe"], ["admin", "admVerif"],
+  ];
+  const linkLayer = el("g", {});
+  for (const [a, u] of links) {
+    const A = actors[a], U = uc[u];
+    const left = A.x < SYS.x;
+    el("line", { x1: A.x + (left ? 26 : -26), y1: A.y - 8, x2: U.cx + (left ? -U.rx : U.rx), y2: U.cy, stroke: "#7d93a3", "stroke-width": 1.1 }, linkLayer);
+  }
+
+  // Extensions « extend » (de l'extension vers le cas de base)
+  const extend = [["recharge", "repondre"], ["verifier", "admFour"], ["suspFour", "admFour"], ["attrib", "admSol"]];
+  for (const [from, to] of extend) {
+    const F = uc[from], T = uc[to];
+    const dx = T.cx - F.cx, dy = T.cy - F.cy;
+    const ang = Math.atan2(dy, dx);
+    const edge = (U, a) => [U.cx + U.rx * Math.cos(a), U.cy + RY * Math.sin(a)];
+    const [x1, y1] = edge(F, ang), [x2, y2] = edge(T, ang + Math.PI);
+    el("line", { x1, y1, x2, y2, stroke: "#3c5466", "stroke-width": 1.2, "stroke-dasharray": "6 4", "marker-end": "url(#open)" });
+    const lt = el("text", { x: (x1 + x2) / 2 + 4, y: (y1 + y2) / 2 - 5, "font-size": 10.5, fill: "#3c5466", "font-style": "italic" });
+    lt.textContent = "«extend»";
+  }
+
+  // Généralisation : Citoyen → Visiteur ; Bénévole, Fournisseur, Propriétaire → Citoyen
+  const gen = (child, parent, gx) => {
+    const C = actors[child], P = actors[parent];
+    el("polyline", { points: `${C.x - 24},${C.y - 8} ${gx},${C.y - 8} ${gx},${P.y + 2} ${P.x - 22},${P.y + 2}`, fill: "none", stroke: "#3c5466", "stroke-width": 1.2, "marker-end": "url(#tri)" });
+  };
+  gen("citoyen", "visiteur", 70);
+  gen("fournisseur", "citoyen", 50);
+  gen("benevole", "citoyen", 50);
+  gen("proprietaire", "citoyen", 50);
+
+  // Ellipses (au-dessus des traits)
+  const wrap = (s, n = 27) => {
+    if (s.length <= n) return [s];
+    const words = s.split(" "); const lines = [""];
+    for (const w of words) {
+      const cur = lines[lines.length - 1];
+      if ((cur + " " + w).trim().length > n && lines.length < 2) lines.push(w);
+      else lines[lines.length - 1] = (cur + " " + w).trim();
+    }
+    return lines;
+  };
+  for (const id in uc) {
+    const U = uc[id];
+    el("ellipse", { cx: U.cx, cy: U.cy, rx: U.rx, ry: RY, fill: "#fff", stroke: U.color, "stroke-width": 1.6 });
+    const lines = wrap(U.txt, U.col === "M" ? 18 : 30);
+    lines.forEach((l, k) => {
+      const t = el("text", { x: U.cx, y: U.cy + 4 + (k - (lines.length - 1) / 2) * 14, "text-anchor": "middle", "font-size": 11.6, fill: "#0f2a3d" });
+      t.textContent = l;
+    });
+  }
+
+  // Bonshommes
+  for (const k in actors) {
+    const A = actors[k], g = el("g", { stroke: "#0f2a3d", "stroke-width": 1.8, fill: "none" });
+    el("circle", { cx: A.x, cy: A.y - 34, r: 10, fill: "#fff" }, g);
+    el("line", { x1: A.x, y1: A.y - 24, x2: A.x, y2: A.y + 4 }, g);
+    el("line", { x1: A.x - 16, y1: A.y - 14, x2: A.x + 16, y2: A.y - 14 }, g);
+    el("line", { x1: A.x, y1: A.y + 4, x2: A.x - 13, y2: A.y + 24 }, g);
+    el("line", { x1: A.x, y1: A.y + 4, x2: A.x + 13, y2: A.y + 24 }, g);
+    const t = el("text", { x: A.x, y: A.y + 42, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#0f2a3d" });
+    t.textContent = A.nom;
+  }
+})();
+</script>
+</section>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "strict",
+    themeVariables: { fontFamily: "Inter, Segoe UI, Arial", fontSize: "13px" } });
+</script>
+</body></html>
