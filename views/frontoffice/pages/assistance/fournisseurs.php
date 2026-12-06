@@ -305,8 +305,9 @@ ob_start();
           </div>
           <div class="form-row">
             <div class="field">
+              <!-- Champ texte (pas de type="date" : aucune validation HTML5, règle du projet) ; la règle « date » est vérifiée en JS et en PHP -->
               <label for="req-date">Date souhaitée *</label>
-              <input class="input<?= invalidClass($errors, 'date_souhaitee') ?>" id="req-date" name="date_souhaitee" type="date" value="<?= e($old['date_souhaitee']) ?>" data-rules="<?= e($rules['date_souhaitee']) ?>">
+              <input class="input<?= invalidClass($errors, 'date_souhaitee') ?>" id="req-date" name="date_souhaitee" inputmode="numeric" placeholder="AAAA-MM-JJ" value="<?= e($old['date_souhaitee']) ?>" data-rules="<?= e($rules['date_souhaitee']) ?>">
               <?= fieldError($errors, 'date_souhaitee') ?>
             </div>
             <div class="field">
