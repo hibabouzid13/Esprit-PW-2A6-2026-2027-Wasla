@@ -2,11 +2,21 @@
 /**
  * Vue « Mon espace » — Front Office (tout utilisateur connecté).
  * Variables reçues : $user (UserModel), $visageDisponible (table visage_utilisateur présente),
- *                    $visageActif (reconnaissance faciale activée pour ce compte).
+ *                    $visageActif (reconnaissance faciale activée pour ce compte),
+ *                    $appareilsDisponible (tables appareil_session / connexion_qr présentes),
+ *                    $devices (AppareilSessionModel[] : appareils connectés, DeviceController::listActive()).
  * La modification du profil est ajoutée par chaque module pour ses propres rôles.
  */
 ob_start();
 $isAdmin = AuthController::isBackOffice($user);
+$appareilsDisponible = $appareilsDisponible ?? false;
+$devices = $devices ?? [];
+$svgOpen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+$deviceIcons = [
+    'ordinateur' => $svgOpen . '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>',
+    'mobile'     => $svgOpen . '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>',
+    'tablette'   => $svgOpen . '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/></svg>',
+];
 ?>
   <main id="main">
     <section class="page-hero">
@@ -153,6 +163,47 @@ $isAdmin = AuthController::isBackOffice($user);
             </div>
           </section>
 <?php endif; ?>
+
+<?php if ($appareilsDisponible): ?>
+          <!-- Appareils connectés : DeviceController ; « Connecter un nouvel appareil » = connexion par QR Code -->
+          <div class="account-section-head" id="appareils">
+            <h2 class="account-title">Appareils connectés</h2>
+            <a class="btn btn--primary btn--sm" href="<?= url('appareils') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg> Connecter un nouvel appareil</a>
+          </div>
+          <div class="card device-list">
+<?php foreach ($devices as $device): ?>
+            <div class="device-item<?= $device->isCourant() ? ' is-current' : '' ?>">
+              <span class="device-item__icon" aria-hidden="true"><?= $deviceIcons[$device->getTypeAppareil()] ?? $deviceIcons['ordinateur'] ?></span>
+              <div class="device-item__body">
+                <p class="device-item__name">
+                  <span data-no-i18n><?= e($device->getNavigateur()) ?> · <?= e($device->getSysteme()) ?></span>
+<?php if ($device->isCourant()): ?>
+                  <span class="device-badge">Cet appareil</span>
+<?php endif; ?>
+                </p>
+                <p class="device-item__meta">
+                  <?= e(DeviceController::typeLabel($device->getTypeAppareil())) ?> · connecté le <?= e(dateFr($device->getDateConnexion(), true)) ?>
+                  <?= e(DeviceController::METHODES[$device->getMethode()] ?? '') ?>
+                  · actif à <?= e(date('H:i', strtotime($device->getDerniereActivite()) ?: time())) ?>
+                </p>
+              </div>
+<?php if (!$device->isCourant()): ?>
+              <form method="post" action="<?= url('appareil-deconnecter') ?>" data-confirm="Déconnecter cet appareil ? Il devra se reconnecter.">
+                <?= csrfField() ?>
+                <input type="hidden" name="id_appareil" value="<?= $device->getIdAppareil() ?>">
+                <button class="btn btn--outline btn--sm" type="submit">Déconnecter</button>
+              </form>
+<?php endif; ?>
+            </div>
+<?php endforeach; ?>
+<?php if (count($devices) > 1): ?>
+            <form class="device-list__footer" method="post" action="<?= url('appareils-deconnecter-autres') ?>" data-confirm="Déconnecter tous vos autres appareils ?">
+              <?= csrfField() ?>
+              <button class="btn btn--ghost btn--sm" type="submit"><span data-icon="log-out"></span> Déconnecter tous les autres appareils</button>
+            </form>
+<?php endif; ?>
+          </div>
+<?php endif; ?>
         </div>
       </div>
     </section>
@@ -162,6 +213,6 @@ $content     = ob_get_clean();
 $title       = 'Mon espace — WASLA';
 $description = 'Votre espace personnel WASLA.';
 $currentPage = 'mon-compte';
-$pageCss     = ['pages', 'visage'];
+$pageCss     = ['pages', 'visage', 'qr'];
 $pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/pages.js', 'js/visage.js'];
 require __DIR__ . '/../../layout.php';
