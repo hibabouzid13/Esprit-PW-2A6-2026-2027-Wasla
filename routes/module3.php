@@ -134,6 +134,48 @@ return [
         require __DIR__ . '/../views/frontoffice/pages/refuges/mes-reservations.php';
     },
 
+    'reservation-modifier' => function () use ($refugeId, $refugeOld): void {
+        AuthController::requireRole(ReservationRefugeController::ROLES_RESERVATION);
+        $user = AuthController::currentUser();
+        $id = $refugeId($_GET);
+        $controller = new ReservationRefugeController();
+        $reservation = $controller->findByUser($id, $user->getIdUtilisateur());
+        if ($reservation === null || $reservation->getStatut() !== 'en_attente') {
+            AuthController::flash('error', 'Cette réservation ne peut pas être modifiée.');
+            header('Location: ' . url('mes-reservations'));
+            exit;
+        }
+        $refuge = (new RefugeZoneController())->findPublic($reservation->getIdRefuge());
+        if ($refuge === null || !in_array($refuge->getStatut(), ['ouvert', 'complet'], true)) {
+            AuthController::flash('error', 'Ce refuge ne peut plus recevoir de modification.');
+            header('Location: ' . url('mes-reservations'));
+            exit;
+        }
+        $errors = [];
+        $old = ['nom_contact' => $reservation->getNomContact(), 'telephone' => $reservation->getTelephone(),
+                'nombre_personnes' => (string) $reservation->getNombrePersonnes(), 'besoins' => $reservation->getBesoins()];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $controller->update($id, $_POST, $user);
+            $old = $refugeOld(array_keys($old), $_POST);
+            if ($errors === []) {
+                AuthController::flash('success', 'Votre réservation a été modifiée.');
+                header('Location: ' . url('mes-reservations'));
+                exit;
+            }
+        }
+        require __DIR__ . '/../views/frontoffice/pages/refuges/reserver.php';
+    },
+
+    'reservation-supprimer' => function () use ($refugeId): void {
+        AuthController::requireRole(ReservationRefugeController::ROLES_RESERVATION);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $ok = (new ReservationRefugeController())->delete($refugeId($_POST), AuthController::currentUser());
+            AuthController::flash($ok ? 'success' : 'error', $ok ? 'Réservation supprimée de votre historique.' : 'Seules les réservations annulées ou terminées peuvent être supprimées.');
+        }
+        header('Location: ' . url('mes-reservations'));
+        exit;
+    },
+
     'reservation-annuler' => function () use ($refugeId): void {
         AuthController::requireRole(ReservationRefugeController::ROLES_RESERVATION);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -234,8 +276,24 @@ return [
         AuthController::requireRole(['entreprise']);
         $user = AuthController::currentUser();
         $refuges = (new RefugeZoneController())->getByEntreprise($user->getIdUtilisateur());
-        $reservations = (new ReservationRefugeController())->getByEntreprise($user->getIdUtilisateur());
+        // Nombre de réservations actives par refuge : bouton « Liste des réservations (N) »
+        $reservationCounts = (new ReservationRefugeController())->countsByRefuge($user->getIdUtilisateur());
         require __DIR__ . '/../views/frontoffice/pages/refuges/mes-refuges.php';
+    },
+
+    'refuge-reservations' => function () use ($refugeId): void {
+        AuthController::requireRole(['entreprise']);
+        $user = AuthController::currentUser();
+        $id = $refugeId($_GET);
+        $refuge = (new RefugeZoneController())->findOwned($id, $user->getIdUtilisateur());
+        if ($refuge === null) {
+            AuthController::flash('error', 'Refuge introuvable.');
+            header('Location: ' . url('mes-refuges'));
+            exit;
+        }
+        $reservations = (new ReservationRefugeController())->getByRefuge($id, $user->getIdUtilisateur());
+        $totalPersonnes = array_sum(array_map(fn ($x) => $x->isActive() ? $x->getNombrePersonnes() : 0, $reservations));
+        require __DIR__ . '/../views/frontoffice/pages/refuges/refuge-reservations.php';
     },
 
     'refuge-ajouter' => function () use ($refugeOld): void {
@@ -309,6 +367,7 @@ return [
             match ($result) {
                 'supprime' => AuthController::flash('success', 'Refuge supprimé.'),
                 'ferme'    => AuthController::flash('info', 'Ce refuge a des réservations : il a été fermé au lieu d\'être supprimé, pour conserver l\'historique des citoyens.'),
+                'attente'  => AuthController::flash('info', 'Ce refuge en attente a des réservations : son statut reste en attente et son historique est conservé.'),
                 default    => AuthController::flash('error', 'Refuge introuvable.'),
             };
         }
@@ -321,13 +380,20 @@ return [
     // et ses réservations en cours ont été annulées (EntrepriseController::setStatut()).
     'reservation-statut' => function () use ($refugeId, $refugeText): void {
         AuthController::requireRole(['entreprise']);
+        $user = AuthController::currentUser();
+        $redirectRefuge = 0;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $statut = $refugeText($_POST, 'statut');
-            $ok = (new ReservationRefugeController())->setStatutByEntreprise($refugeId($_POST), $statut, AuthController::currentUser());
+            $reservationId = $refugeId($_POST);
+            $controller = new ReservationRefugeController();
+            // Refuge de la réservation (seulement s'il appartient à cette entreprise) : retour sur sa liste
+            $redirectRefuge = $controller->refugeOf($reservationId, $user->getIdUtilisateur()) ?? 0;
+            $ok = $controller->setStatutByEntreprise($reservationId, $statut, $user);
             $labels = ['confirmee' => 'Réservation confirmée.', 'annulee' => 'Réservation refusée : les places ont été libérées.', 'terminee' => 'Réservation terminée : les places ont été libérées.'];
             AuthController::flash($ok ? 'success' : 'error', $ok ? $labels[$statut] : 'Cette réservation ne peut plus être modifiée.');
         }
-        header('Location: ' . url('mes-refuges', [], 'reservations'));
+        $target = $redirectRefuge > 0 ? url('refuge-reservations', ['id' => $redirectRefuge]) : url('mes-refuges');
+        header('Location: ' . $target);
         exit;
     },
 
@@ -344,6 +410,30 @@ return [
         require __DIR__ . '/../views/backoffice/pages/refuges/admin-refuges.php';
     },
 
+    'admin-reservations' => function () use ($refugeText): void {
+        AuthController::requireRole(['admin']);
+        $statut = is_string($_GET['statut'] ?? null) && in_array($_GET['statut'], ReservationRefugeModel::STATUTS, true) ? $_GET['statut'] : '';
+        $recherche = mb_substr($refugeText($_GET, 'q'), 0, 100);
+        $reservations = (new ReservationRefugeController())->getAllForAdmin($statut, $recherche);
+        require __DIR__ . '/../views/backoffice/pages/refuges/admin-reservations.php';
+    },
+
+    'admin-reservation-action' => function () use ($refugeId, $refugeText): void {
+        AuthController::requireRole(['admin']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $statut = $refugeText($_POST, 'statut');
+            $reservationId = $refugeId($_POST);
+            $ok = (new ReservationRefugeController())->setStatutByAdmin($reservationId, $statut, AuthController::currentUser());
+            $labels = [
+                'confirmee' => "Réservation confirmée par l'administrateur.",
+                'annulee'   => "Réservation annulée par l'administrateur : les places ont été libérées.",
+            ];
+            AuthController::flash($ok ? 'success' : 'error', $ok ? ($labels[$statut] ?? 'Réservation mise à jour.') : 'Cette réservation ne peut plus être modifiée.');
+        }
+        header('Location: ' . url('admin-reservations'));
+        exit;
+    },
+
     'admin-refuge-action' => function () use ($refugeId, $refugeText): void {
         AuthController::requireRole(['admin']);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -355,6 +445,7 @@ return [
                 'supprimer' => match ($controller->adminDelete($id)) {
                     'supprime' => [true, 'Refuge supprimé.'],
                     'ferme'    => [true, 'Ce refuge a des réservations : il a été fermé au lieu d\'être supprimé.'],
+                    'attente'  => [true, 'Ce refuge en attente a des réservations : son statut reste en attente.'],
                     default    => [false, ''],
                 },
                 default     => [false, ''],
