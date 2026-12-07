@@ -53,6 +53,7 @@ ob_start();
                   <th scope="col">Fin prévue</th>
                   <th scope="col">Cause</th>
                   <th scope="col">Statut</th>
+                  <th scope="col" title="Signalements de citoyens rattachés à cette interruption">Signalements</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -73,6 +74,7 @@ ob_start();
                   <td><?= e($fmt($i->getDateFinPrevue())) ?><?php if ($i->getDateFinReelle()): ?><br><small>Fin réelle : <?= e($fmt($i->getDateFinReelle())) ?></small><?php endif; ?></td>
                   <td><?= e($i->getCause()) ?></td>
                   <td><span class="admin-badge admin-badge--<?= $statutClass ?>"><?= e($statutLabel) ?></span></td>
+                  <td><?= $i->getNbSignalements() ?></td>
                   <td><div class="admin-actions">
                     <a class="admin-action" href="<?= url('admin-interruption-form', ['id' => $i->getIdInterruption()]) ?>" aria-label="Modifier"><span data-icon="pencil"></span></a>
 <?php if ($i->getStatut() !== 'terminee'): ?>

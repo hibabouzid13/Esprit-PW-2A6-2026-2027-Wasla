@@ -9,16 +9,13 @@
   const toast = window.WASLA_toast || function () {};
   const t = window.WASLA_t || ((value) => value);
 
-  function matchesName(name, query) {
-    return !query || name.toLowerCase().includes(query) || t(name).toLowerCase().includes(query);
+  // Données venant de la base (cause, résumé…) : toujours échappées avant innerHTML (XSS)
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
 
-  function setLoading(button, loading, label) {
-    if (!button) return;
-    button.disabled = loading;
-    button.classList.toggle("is-loading", loading);
-    button.setAttribute("aria-busy", String(loading));
-    if (label) button.textContent = label;
+  function matchesName(name, query) {
+    return !query || name.toLowerCase().includes(query) || t(name).toLowerCase().includes(query);
   }
 
   function hydrate(root) {
@@ -71,7 +68,7 @@
         <button class="zone-item${selected === zone.name ? " is-selected" : ""}" type="button" data-zone-item="${zone.name}">
           <span>
             <span class="zone-item__name">${zone.name}</span>
-            <span class="zone-item__meta">${zone.zones} zones · ${zone.updated}</span>
+            <span class="zone-item__meta">${zone.live ? escapeHtml(zone.updated) : `${zone.zones} zones · ${zone.updated}`}</span>
           </span>
           <span class="zone-item__right">
             ${statusBadge(zone.status)}
@@ -134,9 +131,39 @@
       });
     }
 
+    // Panneau « Interruptions » du gouvernorat sélectionné (données du Back Office)
+    const detail = document.querySelector("[data-zone-detail]");
+    const typeLabels = { electricite: "Électricité", eau: "Eau" };
+    function renderDetail(zone) {
+      if (!detail || !zone) return;
+      const title = detail.querySelector("[data-zone-detail-title]");
+      const body = detail.querySelector("[data-zone-detail-body]");
+      if (title) title.textContent = `Interruptions — ${zone.name}`;
+      const items = zone.interruptions || [];
+      if (!items.length) {
+        body.innerHTML = `<p class="text-muted" style="font-size:12.5px;">Aucune interruption en cours ou prévue dans ce gouvernorat.</p>`;
+        return;
+      }
+      body.innerHTML = items
+        .map((i) => {
+          const status = i.active ? "outage" : "watch";
+          const label = i.active ? "En cours" : "Planifiée";
+          return `
+          <div class="zone-item" style="cursor:default;">
+            <span>
+              <span class="zone-item__name">${escapeHtml(typeLabels[i.type] || i.type)} · ${escapeHtml(i.cause)}</span>
+              <span class="zone-item__meta">Du ${escapeHtml(i.debut)} au ${escapeHtml(i.fin)} (fin prévue)</span>
+            </span>
+            <span class="zone-item__right"><span class="status-badge status-badge--${status}">${label}</span></span>
+          </div>`;
+        })
+        .join("");
+    }
+
     document.addEventListener("wasla:zone-select", (event) => {
       const name = event.detail && event.detail.zone ? event.detail.zone.name : null;
       if (!name) return;
+      renderDetail(event.detail.zone);
       selected = name;
       highlight(name);
       const button = list.querySelector(`[data-zone-item="${name}"]`);
@@ -149,13 +176,13 @@
 
   function setupReportModal() {
     const modal = document.querySelector("[data-report-modal]");
-    if (!modal || !DATA) return;
+    // Pas de modale = visiteur non connecté (le serveur ne l'affiche pas)
+    if (!modal) return;
 
-    const form = modal.querySelector("[data-report-form]");
     const zoneSelect = modal.querySelector("#report-zone");
-    const address = modal.querySelector("#report-address");
+    const serverZones = modal.hasAttribute("data-server-zones");
 
-    if (zoneSelect) {
+    if (zoneSelect && !serverZones && DATA) {
       zoneSelect.innerHTML =
         '<option value="">Sélectionner un gouvernorat…</option>' +
         DATA.governorates.map((zone) => `<option value="${zone.name}">${zone.name}</option>`).join("");
@@ -205,27 +232,11 @@
       }
     });
 
-    if (form) {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const zoneOk = zoneSelect && zoneSelect.value;
-        const addressOk = address && address.value.trim().length >= 3;
-        if (zoneSelect) zoneSelect.classList.toggle("is-invalid", !zoneOk);
-        if (address) address.classList.toggle("is-invalid", !addressOk);
-        if (!zoneOk || !addressOk) {
-          toast("Veuillez renseigner le gouvernorat et une adresse valide.");
-          return;
-        }
-        const submit = form.querySelector('[type="submit"]');
-        setLoading(submit, true, "Envoi…");
-        window.setTimeout(() => {
-          setLoading(submit, false, "Envoyer le signalement");
-          close();
-          form.reset();
-          toast("Merci ! Votre signalement a bien été enregistré (démonstration).");
-        }, 700);
-      });
-    }
+    // Le contrôle de saisie est fait par validation.js (attributs data-validate / data-rules du formulaire)
+    // puis revérifié en PHP par SignalementController::check().
+
+    // Erreurs renvoyées par le serveur : on rouvre la modale pour les afficher
+    if (modal.hasAttribute("data-open-on-load")) open();
   }
 
   /* Analyses ------------------------------------------------ */

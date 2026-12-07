@@ -4,7 +4,7 @@
  * Variables reçues :
  *   $zone          ?ZoneModel            null = ajout, sinon modification
  *   $gouvernorats  ZoneModel[]           parents possibles d'une délégation
- *   $errors        array<string,string>  erreurs du contrôle serveur (ZoneAdminController::check)
+ *   $errors        array<string,string>  erreurs du contrôle serveur (ZoneController::check)
  *   $old           array                 saisie précédente (réaffichée après une erreur)
  * Contrôle de saisie : data-validate + data-rules (validation.js), mêmes règles en PHP. Aucune validation HTML5.
  */
@@ -57,7 +57,7 @@ ob_start();
                 <div class="admin-field admin-field--full<?= $err('nom_zone') ?>">
                   <label for="nom_zone">Nom de la zone <span class="req">*</span></label>
                   <input class="admin-input" type="text" id="nom_zone" name="nom_zone" value="<?= e($val('nom_zone')) ?>"
-                         placeholder="Ex. Sfax Nord, La Soukra…" data-rules="required|min:2|max:100"<?= ZoneAdminController::messageAttrs('nom_zone') ?>>
+                         placeholder="Ex. Sfax Nord, La Soukra…" data-rules="required|min:2|max:100"<?= ZoneController::messageAttrs('nom_zone') ?>>
                   <p class="admin-field__hint">2 à 100 caractères.</p>
                   <p class="admin-field__error"><?= $errText('nom_zone') ?></p>
                 </div>
@@ -66,11 +66,11 @@ ob_start();
                   <legend>Type <span class="req">*</span></legend>
                   <div class="admin-choices">
                     <label class="admin-choice">
-                      <input type="radio" name="type_zone" value="gouvernorat"<?= $val('type_zone') === 'gouvernorat' ? ' checked' : '' ?> data-rules="required|in:gouvernorat,delegation"<?= ZoneAdminController::messageAttrs('type_zone') ?>>
+                      <input type="radio" name="type_zone" value="gouvernorat"<?= $val('type_zone') === 'gouvernorat' ? ' checked' : '' ?> data-rules="required|in:gouvernorat,delegation"<?= ZoneController::messageAttrs('type_zone') ?>>
                       <span><span data-icon="landmark"></span> Gouvernorat</span>
                     </label>
                     <label class="admin-choice">
-                      <input type="radio" name="type_zone" value="delegation"<?= $val('type_zone') === 'delegation' ? ' checked' : '' ?> data-rules="required|in:gouvernorat,delegation"<?= ZoneAdminController::messageAttrs('type_zone') ?>>
+                      <input type="radio" name="type_zone" value="delegation"<?= $val('type_zone') === 'delegation' ? ' checked' : '' ?> data-rules="required|in:gouvernorat,delegation"<?= ZoneController::messageAttrs('type_zone') ?>>
                       <span><span data-icon="map-pin"></span> Délégation</span>
                     </label>
                   </div>

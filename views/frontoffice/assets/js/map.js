@@ -9,6 +9,11 @@
   const NS = "http://www.w3.org/2000/svg";
   const icon = window.WASLA_icon;
 
+  // Les résumés viennent de la base : on échappe avant innerHTML (XSS)
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
+
   const state = {
     scale: 1,
     x: 0,
@@ -320,7 +325,7 @@
     tooltip.innerHTML = `
       <strong>${zone.name}</strong>
       <span><span class="map-tooltip__dot" style="background:${status.color}"></span>${status.label}</span>
-      <span>${zone.zones} zones · ${zone.updated}</span>`;
+      <span>${zone.live ? escapeHtml(zone.updated) : `${zone.zones} zones · ${zone.updated}`}</span>`;
     tooltip.style.left = `${markerRect.left + markerRect.width / 2 - canvasRect.left}px`;
     tooltip.style.top = `${markerRect.top - canvasRect.top}px`;
     tooltip.hidden = false;

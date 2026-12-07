@@ -135,6 +135,67 @@ return [
         header('Location: ' . url('carte', [], 'historique-signalements'));
         exit;
     },
+    // Modification d'un de MES signalements (POST, citoyen, tant qu'il est « en attente »)
+    'signalement-modifier' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('carte', [], 'historique-signalements'));
+            exit;
+        }
+        $user = AuthController::currentUser();
+        $id   = m1_id('id_signalement') ?? 0;   // absent ou mal formé → 0 → « introuvable »
+        $errors = (new SignalementController())->updateMine($id, $user->getIdUtilisateur(), $_POST);
+        if (isset($errors['_'])) {
+            AuthController::flash('error', $errors['_']);       // introuvable ou déjà traité
+        } elseif ($errors) {
+            // La modale se rouvre en mode « modifier », avec la saisie et les erreurs
+            $_SESSION['report_errors'] = $errors;
+            $_SESSION['report_old'] = m1_old($_POST, ['zone', 'type', 'address', 'message']) + ['id_signalement' => (string) $id];
+            AuthController::flash('error', 'Le signalement n\'a pas pu être modifié : vérifiez le formulaire.');
+        } else {
+            AuthController::flash('success', 'Votre signalement a été modifié.');
+        }
+        header('Location: ' . url('carte', [], 'historique-signalements'));
+        exit;
+    },
+    // Suppression d'un de MES signalements (POST, citoyen, tant qu'il est « en attente »)
+    'signalement-supprimer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('carte', [], 'historique-signalements'));
+            exit;
+        }
+        $user   = AuthController::currentUser();
+        $erreur = (new SignalementController())->deleteMine(m1_id('id_signalement') ?? 0, $user->getIdUtilisateur());
+        AuthController::flash($erreur === null ? 'success' : 'error', $erreur ?? 'Votre signalement a été supprimé.');
+        header('Location: ' . url('carte', [], 'historique-signalements'));
+        exit;
+    },
+    // Géolocalisation inverse pour la modale « Signaler une coupure » (POST + CSRF, citoyen, réponse JSON)
+    // Le navigateur envoie lat / lon ; le serveur interroge Nominatim (OpenStreetMap) et renvoie l'adresse.
+    'geo-adresse' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Méthode non autorisée.']);
+            exit;
+        }
+        $b   = GeoController::BOUNDS;
+        $lat = GeoController::coordinate($_POST['lat'] ?? null, $b['latMin'], $b['latMax']);
+        $lon = GeoController::coordinate($_POST['lon'] ?? null, $b['lonMin'], $b['lonMax']);
+        if ($lat === null || $lon === null) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'error' => 'Position invalide ou hors de Tunisie.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $result = (new GeoController())->reverse($lat, $lon);
+        http_response_code($result['status']);
+        unset($result['status']);
+        echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        exit;
+    },
     // Service « Alertes personnalisées »
     'alertes' => function (): void {
         $alertFeed = (new InterruptionController())->getAlertFeed();   // notifications = interruptions du Back Office
@@ -228,13 +289,13 @@ return [
     // Liste des gouvernorats et délégations
     'admin-zones' => function (): void {
         AuthController::requireRole(['admin']);
-        $zones = (new ZoneAdminController())->getAll();
+        $zones = (new ZoneController())->getAll();
         require __DIR__ . '/../views/backoffice/pages/interruptions/zones.php';
     },
     // Ajout (sans id) ou modification (?id=N) d'une zone
     'admin-zone-form' => function (): void {
         AuthController::requireRole(['admin']);
-        $controller = new ZoneAdminController();
+        $controller = new ZoneController();
         $id   = m1_id('id_zone', true);   // null = ajout, sinon modification
         $zone = null;
         if ($id !== null && ($zone = $controller->getById($id)) === null) {
@@ -260,7 +321,7 @@ return [
     'admin-zone-supprimer' => function (): void {
         AuthController::requireRole(['admin']);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $controller = new ZoneAdminController();
+            $controller = new ZoneController();
             $zone = $controller->getById(m1_id('id_zone') ?? 0);
             if ($zone === null) {
                 AuthController::flash('error', 'Zone introuvable.');

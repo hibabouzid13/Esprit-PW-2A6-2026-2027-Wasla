@@ -58,6 +58,7 @@ return [
 
     // ---------------- PAGES PUBLIQUES ----------------
     'accueil' => function (): void {
+        $mapStatuses = (new InterruptionController())->getMapStatuses();   // carte d'accueil = interruptions réelles (module 1)
         require __DIR__ . '/../views/frontoffice/pages/accueil.php';
     },
 

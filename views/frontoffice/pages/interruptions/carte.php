@@ -1,6 +1,11 @@
 <?php
 /**
  * Vue : Carte des 24 gouvernorats + formulaire « Signaler une coupure » — Front Office — Module 1 (Houssem).
+ * Historique : le citoyen modifie (même modale, mode « modifier ») ou supprime ses signalements
+ * tant qu'ils sont « en attente » (SignalementController::isEditable). Bascule de la modale : js/services/signalements.js.
+ * $reportOld['id_signalement'] présent = la modale se rouvre en mode « modifier » après une erreur.
+ * Géolocalisation (js/services/geoloc.js) : bouton « Me localiser » sur la carte (tout le monde, rien n'est
+ * envoyé au serveur) et « Utiliser ma position » dans la modale (citoyen : adresse via la route geo-adresse → Nominatim).
  */
 ob_start();
 ?>
@@ -104,11 +109,15 @@ ob_start();
               <div class="map-card__zoom">
                 <button class="map-control" type="button" data-map-zoom="in" aria-label="Zoomer">+</button>
                 <button class="map-control" type="button" data-map-zoom="out" aria-label="Dézoomer">−</button>
+                <button class="map-control" type="button" data-geo-locate aria-label="Me localiser sur la carte" title="Me localiser">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                </button>
                 <button class="map-control" type="button" data-map-reset aria-label="Recentrer la carte">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
               </div>
               <div class="map-tooltip" data-map-tooltip hidden></div>
+              <p class="map-card__label" data-geo-status role="status" aria-live="polite" hidden style="display:none;top:auto;bottom:12px;left:0;right:0;margin-inline:auto;width:max-content;max-width:90%;"></p>
             </div>
           </div>
 
@@ -168,6 +177,13 @@ ob_start();
         'confirme'   => ['Confirmé', 'normal'],
         'rejete'     => ['Rejeté', 'outage'],
     ];
+    // Statut de l'interruption officielle rattachée (colonne « Interruption liée »)
+    $interruptionLabels = [
+        'planifiee' => ['Planifiée', 'watch'],
+        'en_cours'  => ['En cours', 'outage'],
+        'terminee'  => ['Terminée', 'normal'],
+    ];
+    $dateFr = static fn (?string $d): string => ($d && ($t = strtotime($d))) ? date('d/m/Y H:i', $t) : '—';
 ?>
         <div class="card" id="historique-signalements" style="margin-top:24px;">
           <div class="card__header">
@@ -183,13 +199,17 @@ ob_start();
                   <th scope="col">Réseau</th>
                   <th scope="col">Adresse</th>
                   <th scope="col">Statut</th>
+                  <th scope="col">Interruption liée</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
 <?php if (!$historique): ?>
-                <tr class="data-table__empty"><td colspan="5">Vous n'avez encore envoyé aucun signalement.</td></tr>
+                <tr class="data-table__empty"><td colspan="7">Vous n'avez encore envoyé aucun signalement.</td></tr>
 <?php endif; ?>
-<?php foreach ($historique as $s):
+<?php foreach ($historique as $row):
+        $s   = $row['signalement'];      // SignalementModel
+        $int = $row['interruption'];     // ?InterruptionModel : rattachée par STEG / SONEDE (LEFT JOIN)
         [$statutLabel, $statutClass] = $statutLabels[$s->getStatut()] ?? [$s->getStatut(), 'nodata'];
         $ts = strtotime($s->getDateSignalement()); ?>
                 <tr>
@@ -198,6 +218,32 @@ ob_start();
                   <td><?= e($typeLabels[$s->getTypeRessource()] ?? $s->getTypeRessource()) ?></td>
                   <td><?= e($s->getAdresse()) ?><?php if ($s->getMessage()): ?><br><span class="text-muted" style="font-size:12px;"><?= e($s->getMessage()) ?></span><?php endif; ?></td>
                   <td><span class="status-badge status-badge--<?= e($statutClass) ?>"><?= e($statutLabel) ?></span></td>
+                  <td>
+<?php if ($int !== null):
+        [$intLabel, $intClass] = $interruptionLabels[$int->getStatut()] ?? [$int->getStatut(), 'nodata']; ?>
+                    <strong><?= e($int->getCause()) ?></strong><br>
+                    <span class="text-muted" style="font-size:12px;">Du <?= e($dateFr($int->getDateDebut())) ?> au <?= e($dateFr($int->getDateFinReelle() ?? $int->getDateFinPrevue())) ?><?= $int->getDateFinReelle() ? '' : ' (prévue)' ?></span><br>
+                    <span class="status-badge status-badge--<?= e($intClass) ?>"><?= e($intLabel) ?></span>
+<?php else: ?>
+                    <span class="text-muted" style="font-size:12px;">Pas encore rattaché</span>
+<?php endif; ?>
+                  </td>
+                  <td>
+<?php if (SignalementController::isEditable($s)): ?>
+                    <div class="cluster" style="gap:6px;flex-wrap:nowrap;">
+                      <button class="btn btn--outline btn--sm" type="button" data-open-report data-edit-report
+                              data-id="<?= $s->getIdSignalement() ?>" data-zone="<?= $s->getIdZone() ?>" data-type="<?= e($s->getTypeRessource()) ?>"
+                              data-address="<?= e($s->getAdresse() ?? '') ?>" data-message="<?= e($s->getMessage() ?? '') ?>">Modifier</button>
+                      <form method="post" action="<?= url('signalement-supprimer') ?>" data-confirm="Supprimer ce signalement ? Cette action est définitive." style="display:contents;">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="id_signalement" value="<?= $s->getIdSignalement() ?>">
+                        <button class="btn btn--ghost btn--sm" type="submit">Supprimer</button>
+                      </form>
+                    </div>
+<?php else: ?>
+                    <span class="text-muted" style="font-size:12px;" title="Déjà traité par STEG / SONEDE : il ne peut plus être modifié.">Traité</span>
+<?php endif; ?>
+                  </td>
                 </tr>
 <?php endforeach; ?>
               </tbody>
@@ -208,22 +254,25 @@ ob_start();
       </div>
     </section>
 
-<?php if ($canReport): ?>
-    <div class="modal" data-report-modal data-server-zones<?= $reportErrors ? ' data-open-on-load' : '' ?> role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
+<?php if ($canReport):
+    $editId = $reportOld['id_signalement'] ?? '';   // erreur pendant une modification → la modale se rouvre en mode « modifier »
+?>
+    <div class="modal" data-report-modal data-create-action="<?= url('signaler') ?>" data-edit-action="<?= url('signalement-modifier') ?>" data-server-zones<?= $reportErrors ? ' data-open-on-load' : '' ?> role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
       <div class="modal__panel">
         <div class="modal__head">
           <div>
-            <h2 id="report-title">Signaler une coupure</h2>
-            <p>Votre signalement sera visible par la communauté.</p>
+            <h2 id="report-title" data-report-title><?= $editId !== '' ? 'Modifier mon signalement' : 'Signaler une coupure' ?></h2>
+            <p data-report-subtitle><?= $editId !== '' ? 'Modifiable tant que STEG / SONEDE ne l\'a pas traité.' : 'Votre signalement sera visible par la communauté.' ?></p>
           </div>
           <button class="modal__close" type="button" data-close-report aria-label="Fermer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <!-- Contrôle de saisie : data-validate + data-rules (validation.js), mêmes règles en PHP
-             dans SignalementController::create() ; aucune validation HTML5 -->
-        <form class="card__body form-grid" data-report-form data-validate method="post" action="<?= url('signaler') ?>">
+             dans SignalementController::check() (ajout et modification) ; aucune validation HTML5 -->
+        <form class="card__body form-grid" data-report-form data-validate method="post" action="<?= url($editId !== '' ? 'signalement-modifier' : 'signaler') ?>">
           <?= csrfField() ?>
+          <input type="hidden" name="id_signalement" value="<?= e($editId) ?>" data-report-id<?= $editId === '' ? ' disabled' : '' ?>>
           <div class="form-row">
             <div class="field">
               <label for="report-zone">Gouvernorat</label>
@@ -245,11 +294,19 @@ ob_start();
               <?= fieldError($reportErrors, 'type') ?>
             </div>
           </div>
+          <div class="cluster" style="justify-content:space-between;gap:8px;">
+            <button class="btn btn--outline btn--sm" type="button" data-geo-fill data-geo-url="<?= url('geo-adresse') ?>">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+              Utiliser ma position
+            </button>
+            <span class="text-muted" style="font-size:12px;" data-geo-fill-status role="status" aria-live="polite"></span>
+          </div>
           <div class="field">
             <label for="report-address">Adresse ou zone</label>
             <input class="input<?= invalidClass($reportErrors, 'address') ?>" id="report-address" name="address" type="text" placeholder="Ex. Cité El Ons, rue 12"
                    value="<?= e($reportOld['address'] ?? '') ?>" data-rules="required|min:3|max:255"<?= SignalementController::messageAttrs('address') ?>>
             <?= fieldError($reportErrors, 'address') ?>
+            <p class="text-muted" style="font-size:11px;margin-top:4px;" data-geo-credit hidden>Adresse proposée par © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> : vérifiez-la avant d'envoyer.</p>
           </div>
           <div class="field">
             <label for="report-message">Description <span class="text-muted">(facultatif)</span></label>
@@ -258,7 +315,7 @@ ob_start();
           </div>
           <div class="cluster" style="justify-content:flex-end;">
             <button class="btn btn--outline" type="button" data-close-report>Annuler</button>
-            <button class="btn btn--primary" type="submit" data-loading="Envoi…">Envoyer le signalement</button>
+            <button class="btn btn--primary" type="submit" data-loading="Envoi…" data-report-submit><?= $editId !== '' ? 'Enregistrer' : 'Envoyer le signalement' ?></button>
           </div>
         </form>
       </div>
@@ -271,5 +328,5 @@ $title       = 'Carte des réseaux — WASLA';
 $description = 'Visualisez l\'état de l\'électricité et de l\'eau dans les 24 gouvernorats de Tunisie, filtrez par statut et signalez une coupure avec WASLA.';
 $currentPage = 'carte';
 $pageCss     = ['home', 'pages'];
-$pageScripts = ['data/tunisia.js', 'js/data.js', 'js/icons.js', 'js/layout.js', 'js/map.js', 'js/pages.js'];
+$pageScripts = ['data/tunisia.js', 'js/data.js', 'js/icons.js', 'js/layout.js', 'js/map.js', 'js/pages.js', 'js/services/signalements.js', 'js/services/geoloc.js'];
 require __DIR__ . '/../../layout.php';
