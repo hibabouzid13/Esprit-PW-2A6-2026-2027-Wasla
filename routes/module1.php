@@ -135,6 +135,42 @@ return [
         header('Location: ' . url('carte', [], 'historique-signalements'));
         exit;
     },
+    // Modification d'un de MES signalements (POST, citoyen, tant qu'il est « en attente »)
+    'signalement-modifier' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('carte', [], 'historique-signalements'));
+            exit;
+        }
+        $user = AuthController::currentUser();
+        $id   = m1_id('id_signalement') ?? 0;   // absent ou mal formé → 0 → « introuvable »
+        $errors = (new SignalementController())->updateMine($id, $user->getIdUtilisateur(), $_POST);
+        if (isset($errors['_'])) {
+            AuthController::flash('error', $errors['_']);       // introuvable ou déjà traité
+        } elseif ($errors) {
+            // La modale se rouvre en mode « modifier », avec la saisie et les erreurs
+            $_SESSION['report_errors'] = $errors;
+            $_SESSION['report_old'] = m1_old($_POST, ['zone', 'type', 'address', 'message']) + ['id_signalement' => (string) $id];
+            AuthController::flash('error', 'Le signalement n\'a pas pu être modifié : vérifiez le formulaire.');
+        } else {
+            AuthController::flash('success', 'Votre signalement a été modifié.');
+        }
+        header('Location: ' . url('carte', [], 'historique-signalements'));
+        exit;
+    },
+    // Suppression d'un de MES signalements (POST, citoyen, tant qu'il est « en attente »)
+    'signalement-supprimer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('carte', [], 'historique-signalements'));
+            exit;
+        }
+        $user   = AuthController::currentUser();
+        $erreur = (new SignalementController())->deleteMine(m1_id('id_signalement') ?? 0, $user->getIdUtilisateur());
+        AuthController::flash($erreur === null ? 'success' : 'error', $erreur ?? 'Votre signalement a été supprimé.');
+        header('Location: ' . url('carte', [], 'historique-signalements'));
+        exit;
+    },
     // Service « Alertes personnalisées »
     'alertes' => function (): void {
         $alertFeed = (new InterruptionController())->getAlertFeed();   // notifications = interruptions du Back Office
