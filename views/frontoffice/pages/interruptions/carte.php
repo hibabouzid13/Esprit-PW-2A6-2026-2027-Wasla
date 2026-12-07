@@ -4,6 +4,8 @@
  * Historique : le citoyen modifie (même modale, mode « modifier ») ou supprime ses signalements
  * tant qu'ils sont « en attente » (SignalementController::isEditable). Bascule de la modale : js/services/signalements.js.
  * $reportOld['id_signalement'] présent = la modale se rouvre en mode « modifier » après une erreur.
+ * Géolocalisation (js/services/geoloc.js) : bouton « Me localiser » sur la carte (tout le monde, rien n'est
+ * envoyé au serveur) et « Utiliser ma position » dans la modale (citoyen : adresse via la route geo-adresse → Nominatim).
  */
 ob_start();
 ?>
@@ -107,11 +109,15 @@ ob_start();
               <div class="map-card__zoom">
                 <button class="map-control" type="button" data-map-zoom="in" aria-label="Zoomer">+</button>
                 <button class="map-control" type="button" data-map-zoom="out" aria-label="Dézoomer">−</button>
+                <button class="map-control" type="button" data-geo-locate aria-label="Me localiser sur la carte" title="Me localiser">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                </button>
                 <button class="map-control" type="button" data-map-reset aria-label="Recentrer la carte">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
               </div>
               <div class="map-tooltip" data-map-tooltip hidden></div>
+              <p class="map-card__label" data-geo-status role="status" aria-live="polite" hidden style="display:none;top:auto;bottom:12px;left:0;right:0;margin-inline:auto;width:max-content;max-width:90%;"></p>
             </div>
           </div>
 
@@ -288,11 +294,19 @@ ob_start();
               <?= fieldError($reportErrors, 'type') ?>
             </div>
           </div>
+          <div class="cluster" style="justify-content:space-between;gap:8px;">
+            <button class="btn btn--outline btn--sm" type="button" data-geo-fill data-geo-url="<?= url('geo-adresse') ?>">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+              Utiliser ma position
+            </button>
+            <span class="text-muted" style="font-size:12px;" data-geo-fill-status role="status" aria-live="polite"></span>
+          </div>
           <div class="field">
             <label for="report-address">Adresse ou zone</label>
             <input class="input<?= invalidClass($reportErrors, 'address') ?>" id="report-address" name="address" type="text" placeholder="Ex. Cité El Ons, rue 12"
                    value="<?= e($reportOld['address'] ?? '') ?>" data-rules="required|min:3|max:255"<?= SignalementController::messageAttrs('address') ?>>
             <?= fieldError($reportErrors, 'address') ?>
+            <p class="text-muted" style="font-size:11px;margin-top:4px;" data-geo-credit hidden>Adresse proposée par © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> : vérifiez-la avant d'envoyer.</p>
           </div>
           <div class="field">
             <label for="report-message">Description <span class="text-muted">(facultatif)</span></label>
@@ -314,5 +328,5 @@ $title       = 'Carte des réseaux — WASLA';
 $description = 'Visualisez l\'état de l\'électricité et de l\'eau dans les 24 gouvernorats de Tunisie, filtrez par statut et signalez une coupure avec WASLA.';
 $currentPage = 'carte';
 $pageCss     = ['home', 'pages'];
-$pageScripts = ['data/tunisia.js', 'js/data.js', 'js/icons.js', 'js/layout.js', 'js/map.js', 'js/pages.js', 'js/services/signalements.js'];
+$pageScripts = ['data/tunisia.js', 'js/data.js', 'js/icons.js', 'js/layout.js', 'js/map.js', 'js/pages.js', 'js/services/signalements.js', 'js/services/geoloc.js'];
 require __DIR__ . '/../../layout.php';

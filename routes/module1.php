@@ -171,6 +171,31 @@ return [
         header('Location: ' . url('carte', [], 'historique-signalements'));
         exit;
     },
+    // Géolocalisation inverse pour la modale « Signaler une coupure » (POST + CSRF, citoyen, réponse JSON)
+    // Le navigateur envoie lat / lon ; le serveur interroge Nominatim (OpenStreetMap) et renvoie l'adresse.
+    'geo-adresse' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Méthode non autorisée.']);
+            exit;
+        }
+        $b   = GeoController::BOUNDS;
+        $lat = GeoController::coordinate($_POST['lat'] ?? null, $b['latMin'], $b['latMax']);
+        $lon = GeoController::coordinate($_POST['lon'] ?? null, $b['lonMin'], $b['lonMax']);
+        if ($lat === null || $lon === null) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'error' => 'Position invalide ou hors de Tunisie.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $result = (new GeoController())->reverse($lat, $lon);
+        http_response_code($result['status']);
+        unset($result['status']);
+        echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        exit;
+    },
     // Service « Alertes personnalisées »
     'alertes' => function (): void {
         $alertFeed = (new InterruptionController())->getAlertFeed();   // notifications = interruptions du Back Office
