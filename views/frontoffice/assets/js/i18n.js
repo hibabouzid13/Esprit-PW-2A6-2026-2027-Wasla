@@ -572,7 +572,12 @@
     "Le Kef": ["Le Kef", "الكاف"],
     "Choisir…": ["Choose…", "اختر…"],
     "Membre depuis": ["Member since", "عضو منذ"],
-    "Connexion de démonstration réussie. Bienvenue sur WASLA !": ["Demo sign-in successful. Welcome to WASLA!", "تم تسجيل الدخول التجريبي بنجاح. مرحبًا بك في WASLA!"]
+    "Connexion de démonstration réussie. Bienvenue sur WASLA !": ["Demo sign-in successful. Welcome to WASLA!", "تم تسجيل الدخول التجريبي بنجاح. مرحبًا بك في WASLA!"],
+
+    /* Module 1 — Carte : formulaire « Signaler une coupure » */
+    "Sélectionnez le gouvernorat.": ["Select the governorate.", "اختر الولاية."],
+    "Indiquez l'adresse ou la zone.": ["Enter the address or area.", "أدخل العنوان أو المنطقة."],
+    "Envoi…": ["Sending…", "جارٍ الإرسال…"]
   };
 
   /* Strings that stay identical in every language */

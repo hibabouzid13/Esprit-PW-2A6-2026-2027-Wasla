@@ -3,6 +3,8 @@
 ob_start();
 ?>
   <main id="main">
+    <!-- Statuts réels des gouvernorats (InterruptionController::getMapStatuses), lus par js/data.js -->
+    <script type="application/json" id="wasla-live-statuses"><?= json_encode($mapStatuses ?? [], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero__media">

@@ -199,6 +199,46 @@
     }
   };
 
+  /*
+   * Données réelles (Module 1) : si la page contient
+   *   <script type="application/json" id="wasla-live-statuses">[{name, status, summary}, …]</script>
+   * le statut de chaque gouvernorat vient de la base (interruptions + signalements)
+   * au lieu des valeurs de démonstration ci-dessus. Bloc JSON (non exécuté) : compatible avec la CSP.
+   */
+  (function applyLiveStatuses() {
+    const el = document.getElementById("wasla-live-statuses");
+    if (!el) return;
+    let live;
+    try {
+      live = JSON.parse(el.textContent);
+    } catch (error) {
+      return;
+    }
+    if (!Array.isArray(live)) return;
+    // « Le Kef » = « El Kef », « La Manouba » = « Manouba », accents ignorés
+    const key = (name) =>
+      String(name)
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase()
+        .replace(/^(le|la|el)\s+/, "")
+        .trim();
+    const byName = new Map(live.map((row) => [key(row.name), row]));
+    governorates.forEach((zone) => {
+      const row = byName.get(key(zone.name));
+      zone.live = true;
+      if (row && statuses[row.status]) {
+        zone.status = row.status;
+        zone.updated = row.summary;
+        zone.interruptions = Array.isArray(row.interruptions) ? row.interruptions : [];
+      } else {
+        zone.status = "nodata";
+        zone.updated = "Aucune donnée";
+        zone.interruptions = [];
+      }
+    });
+  })();
+
   window.WASLA_DATA = {
     statuses,
     governorates,
