@@ -113,6 +113,28 @@ $deviceIcons = [
               <h3>Zones refuge</h3>
               <p>Trouvez un lieu pour accéder à l'eau ou à l'électricité pendant une coupure.</p>
             </a>
+<?php /* Module 3 (Louay) : raccourcis selon le rôle, affichés seulement si la route existe */ ?>
+<?php if ($user->getRole() === 'entreprise' && routeExists('mes-refuges')): ?>
+            <a class="service-card account-action" href="<?= url('mes-refuges') ?>">
+              <span class="service-card__icon service-card__icon--navy" data-icon="building-2"></span>
+              <h3>Mes refuge zones</h3>
+              <p>Gérez vos lieux d'accueil et les réservations des citoyens.</p>
+            </a>
+<?php if ($user->isCompteVerifie() && routeExists('refuge-ajouter')): ?>
+            <a class="service-card account-action" href="<?= url('refuge-ajouter') ?>">
+              <span class="service-card__icon service-card__icon--green" data-icon="plus"></span>
+              <h3>Créer une refuge zone</h3>
+              <p>Proposez vos locaux comme lieu d'accueil pendant les coupures.</p>
+            </a>
+<?php endif; ?>
+<?php endif; ?>
+<?php if ($user->getRole() === 'citoyen' && routeExists('mes-reservations')): ?>
+            <a class="service-card account-action" href="<?= url('mes-reservations') ?>">
+              <span class="service-card__icon service-card__icon--amber" data-icon="calendar"></span>
+              <h3>Mes réservations de refuge</h3>
+              <p>Suivez, modifiez ou annulez vos réservations dans les refuge zones.</p>
+            </a>
+<?php endif; ?>
             <a class="service-card account-action" href="<?= url('sante') ?>">
               <span class="service-card__icon service-card__icon--red" data-icon="heart-pulse"></span>
               <h3>Assistance d'urgence</h3>
