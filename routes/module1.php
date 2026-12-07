@@ -228,13 +228,13 @@ return [
     // Liste des gouvernorats et délégations
     'admin-zones' => function (): void {
         AuthController::requireRole(['admin']);
-        $zones = (new ZoneAdminController())->getAll();
+        $zones = (new ZoneController())->getAll();
         require __DIR__ . '/../views/backoffice/pages/interruptions/zones.php';
     },
     // Ajout (sans id) ou modification (?id=N) d'une zone
     'admin-zone-form' => function (): void {
         AuthController::requireRole(['admin']);
-        $controller = new ZoneAdminController();
+        $controller = new ZoneController();
         $id   = m1_id('id_zone', true);   // null = ajout, sinon modification
         $zone = null;
         if ($id !== null && ($zone = $controller->getById($id)) === null) {
@@ -260,7 +260,7 @@ return [
     'admin-zone-supprimer' => function (): void {
         AuthController::requireRole(['admin']);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $controller = new ZoneAdminController();
+            $controller = new ZoneController();
             $zone = $controller->getById(m1_id('id_zone') ?? 0);
             if ($zone === null) {
                 AuthController::flash('error', 'Zone introuvable.');
