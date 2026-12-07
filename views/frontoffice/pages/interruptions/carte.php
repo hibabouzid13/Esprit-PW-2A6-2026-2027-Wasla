@@ -171,6 +171,13 @@ ob_start();
         'confirme'   => ['Confirmé', 'normal'],
         'rejete'     => ['Rejeté', 'outage'],
     ];
+    // Statut de l'interruption officielle rattachée (colonne « Interruption liée »)
+    $interruptionLabels = [
+        'planifiee' => ['Planifiée', 'watch'],
+        'en_cours'  => ['En cours', 'outage'],
+        'terminee'  => ['Terminée', 'normal'],
+    ];
+    $dateFr = static fn (?string $d): string => ($d && ($t = strtotime($d))) ? date('d/m/Y H:i', $t) : '—';
 ?>
         <div class="card" id="historique-signalements" style="margin-top:24px;">
           <div class="card__header">
@@ -186,14 +193,17 @@ ob_start();
                   <th scope="col">Réseau</th>
                   <th scope="col">Adresse</th>
                   <th scope="col">Statut</th>
+                  <th scope="col">Interruption liée</th>
                   <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
 <?php if (!$historique): ?>
-                <tr class="data-table__empty"><td colspan="6">Vous n'avez encore envoyé aucun signalement.</td></tr>
+                <tr class="data-table__empty"><td colspan="7">Vous n'avez encore envoyé aucun signalement.</td></tr>
 <?php endif; ?>
-<?php foreach ($historique as $s):
+<?php foreach ($historique as $row):
+        $s   = $row['signalement'];      // SignalementModel
+        $int = $row['interruption'];     // ?InterruptionModel : rattachée par STEG / SONEDE (LEFT JOIN)
         [$statutLabel, $statutClass] = $statutLabels[$s->getStatut()] ?? [$s->getStatut(), 'nodata'];
         $ts = strtotime($s->getDateSignalement()); ?>
                 <tr>
@@ -202,6 +212,16 @@ ob_start();
                   <td><?= e($typeLabels[$s->getTypeRessource()] ?? $s->getTypeRessource()) ?></td>
                   <td><?= e($s->getAdresse()) ?><?php if ($s->getMessage()): ?><br><span class="text-muted" style="font-size:12px;"><?= e($s->getMessage()) ?></span><?php endif; ?></td>
                   <td><span class="status-badge status-badge--<?= e($statutClass) ?>"><?= e($statutLabel) ?></span></td>
+                  <td>
+<?php if ($int !== null):
+        [$intLabel, $intClass] = $interruptionLabels[$int->getStatut()] ?? [$int->getStatut(), 'nodata']; ?>
+                    <strong><?= e($int->getCause()) ?></strong><br>
+                    <span class="text-muted" style="font-size:12px;">Du <?= e($dateFr($int->getDateDebut())) ?> au <?= e($dateFr($int->getDateFinReelle() ?? $int->getDateFinPrevue())) ?><?= $int->getDateFinReelle() ? '' : ' (prévue)' ?></span><br>
+                    <span class="status-badge status-badge--<?= e($intClass) ?>"><?= e($intLabel) ?></span>
+<?php else: ?>
+                    <span class="text-muted" style="font-size:12px;">Pas encore rattaché</span>
+<?php endif; ?>
+                  </td>
                   <td>
 <?php if (SignalementController::isEditable($s)): ?>
                     <div class="cluster" style="gap:6px;flex-wrap:nowrap;">

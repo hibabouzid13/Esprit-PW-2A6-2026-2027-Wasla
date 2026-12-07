@@ -298,18 +298,41 @@ class SignalementController extends Controller
     // FRONT OFFICE
     // ==============================================================
 
-    /** @return SignalementModel[] les signalements de l'utilisateur, du plus récent au plus ancien */
+    /**
+     * Historique de l'utilisateur, du plus récent au plus ancien, avec l'interruption officielle
+     * à laquelle STEG / SONEDE a rattaché chaque signalement (jointure signalement → interruption).
+     * LEFT JOIN : un signalement pas encore rattaché est quand même renvoyé (interruption = null).
+     *
+     * @return array<int, array{signalement: SignalementModel, interruption: ?InterruptionModel}>
+     */
     public function getByUser(int $idUtilisateur, int $limit = 50): array
     {
         $stmt = $this->db->prepare(
-            'SELECT s.*, z.nom_zone
+            'SELECT s.*, z.nom_zone,
+                    i.id_interruption  AS i_id,     i.type_ressource  AS i_type,
+                    i.id_zone          AS i_zone,   i.statut          AS i_statut,
+                    i.cause            AS i_cause,  i.date_debut      AS i_debut,
+                    i.date_fin_prevue  AS i_fin_prevue, i.date_fin_reelle AS i_fin_reelle
                FROM signalement s
-               JOIN zone z ON z.id_zone = s.id_zone
+               JOIN zone z              ON z.id_zone = s.id_zone
+               LEFT JOIN interruption i ON i.id_interruption = s.id_interruption
               WHERE s.id_utilisateur = :id
               ORDER BY s.date_signalement DESC, s.id_signalement DESC
               LIMIT ' . max(1, $limit)
         );
         $stmt->execute(['id' => $idUtilisateur]);
-        return array_map(fn (array $row) => SignalementModel::fromArray($row), $stmt->fetchAll());
+        return array_map(fn (array $row) => [
+            'signalement'  => SignalementModel::fromArray($row),
+            'interruption' => $row['i_id'] !== null ? InterruptionModel::fromArray([
+                'id_interruption' => $row['i_id'],
+                'type_ressource'  => $row['i_type'],
+                'id_zone'         => $row['i_zone'],
+                'statut'          => $row['i_statut'],
+                'cause'           => $row['i_cause'],
+                'date_debut'      => $row['i_debut'],
+                'date_fin_prevue' => $row['i_fin_prevue'],
+                'date_fin_reelle' => $row['i_fin_reelle'],
+            ]) : null,
+        ], $stmt->fetchAll());
     }
 }

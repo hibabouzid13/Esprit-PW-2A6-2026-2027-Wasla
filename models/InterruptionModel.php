@@ -13,6 +13,7 @@ class InterruptionModel
     private string $typeRessource = 'electricite';
     private int $idZone = 0;
     private string $nomZone = '';
+    private int $nbSignalements = 0;   // jointure : signalements rattachés (liste du Back Office)
     private string $statut = 'planifiee';
     private string $cause = '';
     private string $dateDebut = '';
@@ -29,6 +30,7 @@ class InterruptionModel
     public function getTypeRessource(): string { return $this->typeRessource; }
     public function getIdZone(): int { return $this->idZone; }
     public function getNomZone(): string { return $this->nomZone; }
+    public function getNbSignalements(): int { return $this->nbSignalements; }
     public function getStatut(): string { return $this->statut; }
     public function getCause(): string { return $this->cause; }
     public function getDateDebut(): string { return $this->dateDebut; }
@@ -41,6 +43,7 @@ class InterruptionModel
     public function setTypeRessource(string $type): void { $this->typeRessource = $type; }
     public function setIdZone(int $id): void { $this->idZone = $id; }
     public function setNomZone(string $nom): void { $this->nomZone = $nom; }
+    public function setNbSignalements(int $nb): void { $this->nbSignalements = $nb; }
     public function setStatut(string $statut): void { $this->statut = $statut; }
     public function setCause(string $cause): void { $this->cause = $cause; }
     public function setDateDebut(string $date): void { $this->dateDebut = $date; }
@@ -56,6 +59,7 @@ class InterruptionModel
         $i->setTypeRessource((string) ($row['type_ressource'] ?? 'electricite'));
         $i->setIdZone((int) ($row['id_zone'] ?? 0));
         $i->setNomZone((string) ($row['nom_zone'] ?? ''));
+        $i->setNbSignalements((int) ($row['nb_signalements'] ?? 0));
         $i->setStatut((string) ($row['statut'] ?? 'planifiee'));
         $i->setCause((string) ($row['cause'] ?? ''));
         $i->setDateDebut((string) ($row['date_debut'] ?? ''));

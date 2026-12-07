@@ -62,9 +62,14 @@ class InterruptionController extends Controller
         }
         $in = implode(',', array_fill(0, count($types), '?'));
         $stmt = $this->db->prepare(
-            "SELECT i.*, z.nom_zone
+            "SELECT i.*, z.nom_zone, COALESCE(s.nb, 0) AS nb_signalements
                FROM interruption i
                JOIN zone z ON z.id_zone = i.id_zone
+               -- nombre de signalements rattachés à chaque interruption (0 si aucun)
+               LEFT JOIN (SELECT id_interruption, COUNT(*) AS nb
+                            FROM signalement
+                           WHERE id_interruption IS NOT NULL
+                           GROUP BY id_interruption) s ON s.id_interruption = i.id_interruption
               WHERE i.type_ressource IN ($in)
               ORDER BY i.date_debut DESC, i.id_interruption DESC"
         );
