@@ -134,6 +134,14 @@ return [
         $precedente = $ctrl->precedente($facture, $scope);
         // 2e entité : nombre de réclamations de cette facture (boutons « Contester » et « Réclamations (N) »)
         $nbReclamations = (new ReclamationController())->compterParFacture($id, $scope);
+        // Métier avancé : analyse de la facture avec la météo de sa période (API Open-Meteo), table analyse_facture
+        // (base pas encore migrée avec database/module2-meteo.sql : la page s'affiche sans la carte)
+        try {
+            $analyse = (new AnalyseFactureController())->pourFacture($facture, $precedente);
+        } catch (PDOException $e) {
+            error_log('Analyse météo de la facture ' . $id . ' : ' . $e->getMessage());
+            $analyse = null;
+        }
         require __DIR__ . '/../views/frontoffice/pages/factures/facture-voir.php';
     },
 
