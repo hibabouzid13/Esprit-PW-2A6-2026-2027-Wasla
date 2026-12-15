@@ -142,6 +142,15 @@ return [
             error_log('Analyse météo de la facture ' . $id . ' : ' . $e->getMessage());
             $analyse = null;
         }
+        // Métier avancé : paiement en ligne (Stripe) et historique des paiements (table paiement)
+        try {
+            $paiements = (new PaiementController())->historique($id, $facture->getIdUtilisateur());
+            $paiementEnLigne = StripeController::estConfigure();
+        } catch (PDOException $e) {   // base pas encore migrée avec database/module2-paiement.sql
+            error_log('Paiements de la facture ' . $id . ' : ' . $e->getMessage());
+            $paiements = [];
+            $paiementEnLigne = false;
+        }
         require __DIR__ . '/../views/frontoffice/pages/factures/facture-voir.php';
     },
 
@@ -184,6 +193,72 @@ return [
         // Retour vers la page d'origine (liste blanche : jamais une adresse fournie telle quelle)
         $retour = ($_POST['retour'] ?? '') === 'factures' ? url('factures', ['onglet' => 'bills']) : url('mes-factures');
         header('Location: ' . $retour);
+        exit;
+    },
+
+    // =================================================================
+    // PAIEMENT EN LIGNE (Stripe, mode test) — métier avancé du Module 2
+    // Le formulaire de carte est affiché sur une page WASLA : le citoyen ne voit que des dinars.
+    // =================================================================
+
+    // 1. « Payer en ligne » (POST + CSRF) : seulement l'id de la facture, le montant est lu en base
+    'facture-payer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('mes-factures'));
+            exit;
+        }
+        $id = FactureController::idRecu($_POST['id_facture'] ?? '');
+        $res = (new PaiementController())->demarrer($id, AuthController::currentUser());
+        if (isset($res['error'])) {
+            AuthController::flash('error', $res['error']);
+            header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
+            exit;
+        }
+        header('Location: ' . url('facture-paiement', ['id' => $id]), true, 303);
+        exit;
+    },
+
+    // 2. Page WASLA de paiement : montant en dinars + formulaire de carte Stripe (Stripe Elements)
+    'facture-paiement' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $id = FactureController::idRecu($_GET['id'] ?? '');
+        $res = (new PaiementController())->pagePaiement($id, AuthController::currentUser());
+        if (isset($res['dejaPayee'])) {
+            header('Location: ' . url('paiement-retour', ['payment_intent' => $res['dejaPayee']]));
+            exit;
+        }
+        if (isset($res['error'])) {
+            AuthController::flash('error', $res['error']);
+            header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
+            exit;
+        }
+        $facture = $res['facture'];
+        $clientSecret = $res['clientSecret'];
+        // CSP élargie à Stripe pour CETTE page seulement (script et cadre du formulaire de carte)
+        header('Content-Security-Policy: ' . StripeController::cspPaiement());
+        require __DIR__ . '/../views/frontoffice/pages/factures/facture-paiement.php';
+    },
+
+    // 3. Retour après la carte : le paiement est VÉRIFIÉ auprès de Stripe avant d'être enregistré
+    'paiement-retour' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $intentId = is_string($_GET['payment_intent'] ?? null) ? $_GET['payment_intent'] : '';
+        $res = (new PaiementController())->confirmer($intentId, AuthController::currentUser());
+        AuthController::flash($res['type'], $res['message']);
+        header('Location: ' . ($res['idFacture'] > 0 ? url('facture-voir', ['id' => $res['idFacture']]) : url('mes-factures')));
+        exit;
+    },
+
+    // 4. Le citoyen renonce au paiement
+    'paiement-annule' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $id = FactureController::idRecu($_GET['facture'] ?? '');
+        if ($id > 0) {
+            (new PaiementController())->annuler($id, AuthController::currentUser());
+        }
+        AuthController::flash('info', 'Paiement annulé : votre facture reste à payer.');
+        header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
         exit;
     },
 
