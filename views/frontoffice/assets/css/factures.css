@@ -537,6 +537,29 @@
 .bill-wizard--full .bill-option { margin-top: 0; }
 .bill-wizard--full .bill-pills { justify-content: flex-start; }
 
+/* ---------- Météo de la période (API Open-Meteo, page « Voir ») ---------- */
+.bill-meteo h2 { display: flex; align-items: center; gap: 8px; }
+.bill-meteo h2 svg { width: 18px; height: 18px; color: var(--b-amber-text); }
+.bill-meteo .bill-panel__head { margin-bottom: 12px; }
+.bill-meteo__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.bill-meteo__facts dt { display: flex; align-items: center; gap: 5px; }
+.bill-meteo__facts dt svg { width: 13px; height: 13px; }
+.bill-meteo__note { margin: 10px 0 0; font-size: 13px; color: var(--b-muted); }
+.bill-meteo__verdict { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 14px 16px; border-radius: var(--b-radius-md); border: 1px solid var(--b-stroke); }
+.bill-meteo__verdict > span svg { width: 20px; height: 20px; margin-top: 2px; }
+.bill-meteo__verdict p { margin: 0; font-size: 13.5px; color: var(--b-text); }
+.bill-meteo__verdict p + p { margin-top: 6px; }
+.bill-meteo__verdict .bill-btn { margin-top: 12px; }
+.bill-meteo__level { font-weight: 800; }
+.bill-meteo__verdict--normal { background: color-mix(in srgb, var(--b-energy) 12%, transparent); }
+.bill-meteo__verdict--normal > span, .bill-meteo__verdict--normal .bill-meteo__level { color: var(--b-energy-text); }
+.bill-meteo__verdict--eleve { background: color-mix(in srgb, var(--b-amber) 14%, transparent); }
+.bill-meteo__verdict--eleve > span, .bill-meteo__verdict--eleve .bill-meteo__level { color: var(--b-amber-text); }
+.bill-meteo__verdict--anormal { background: color-mix(in srgb, var(--b-red) 14%, transparent); }
+.bill-meteo__verdict--anormal > span, .bill-meteo__verdict--anormal .bill-meteo__level { color: var(--b-red-text); }
+.bill-meteo__source { margin: 12px 0 0; font-size: 11.5px; color: var(--b-muted); }
+.bill-meteo__source a { color: inherit; text-decoration: underline; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
   .bill-hero { grid-template-columns: 1fr; }
