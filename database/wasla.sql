@@ -386,16 +386,26 @@ CREATE TABLE IF NOT EXISTS consommation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Résultat de l'analyse d'une facture (relation 1-1 : une analyse par facture).
+-- Calculée par AnalyseFactureController : écart avec la facture précédente croisé avec la météo
+-- de la période (API Open-Meteo, MeteoController). Recalculée quand une facture du citoyen change.
 CREATE TABLE IF NOT EXISTS analyse_facture (
     id_analyse     INT           NOT NULL AUTO_INCREMENT,
     id_facture     INT           NOT NULL,
-    variation_pct  DECIMAL(6,2)  NULL,                   -- écart avec la facture précédente (%)
-    moyenne_zone   DECIMAL(10,2) NULL,                   -- consommation moyenne de la zone, même période
+    variation_pct  DECIMAL(6,2)  NULL,                   -- écart avec la facture précédente (%, par jour)
+    moyenne_zone   DECIMAL(10,2) NULL,                   -- consommation moyenne par jour dans le gouvernorat, même période
     niveau         ENUM('normal','eleve','anormal') NOT NULL DEFAULT 'normal',
     recommandation TEXT          NULL,
+    gouvernorat    VARCHAR(100)  NULL,                   -- lieu de la météo (gouvernorat du citoyen)
+    temp_moyenne   DECIMAL(4,1)  NULL,                   -- °C, moyenne de la période (NULL = météo indisponible)
+    temp_max       DECIMAL(4,1)  NULL,
+    temp_min       DECIMAL(4,1)  NULL,
+    jours_chauds   SMALLINT      NULL,                   -- jours avec un maximum ≥ 30 °C
+    jours_froids   SMALLINT      NULL,                   -- jours avec un minimum < 10 °C
+    ecart_temp     DECIMAL(4,1)  NULL,                   -- °C de plus (ou de moins) que la période précédente
     date_analyse   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_analyse),
     UNIQUE KEY uq_analyse_facture (id_facture),
+    CONSTRAINT chk_analyse_jours CHECK ((jours_chauds IS NULL OR jours_chauds >= 0) AND (jours_froids IS NULL OR jours_froids >= 0)),
     CONSTRAINT fk_analyse_facture FOREIGN KEY (id_facture)
         REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
