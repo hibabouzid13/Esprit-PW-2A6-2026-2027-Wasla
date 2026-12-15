@@ -142,6 +142,15 @@ return [
             error_log('Analyse météo de la facture ' . $id . ' : ' . $e->getMessage());
             $analyse = null;
         }
+        // Métier avancé : paiement en ligne (Stripe) et historique des paiements (table paiement)
+        try {
+            $paiements = (new PaiementController())->historique($id, $facture->getIdUtilisateur());
+            $paiementEnLigne = StripeController::estConfigure();
+        } catch (PDOException $e) {   // base pas encore migrée avec database/module2-paiement.sql
+            error_log('Paiements de la facture ' . $id . ' : ' . $e->getMessage());
+            $paiements = [];
+            $paiementEnLigne = false;
+        }
         require __DIR__ . '/../views/frontoffice/pages/factures/facture-voir.php';
     },
 
@@ -184,6 +193,50 @@ return [
         // Retour vers la page d'origine (liste blanche : jamais une adresse fournie telle quelle)
         $retour = ($_POST['retour'] ?? '') === 'factures' ? url('factures', ['onglet' => 'bills']) : url('mes-factures');
         header('Location: ' . $retour);
+        exit;
+    },
+
+    // =================================================================
+    // PAIEMENT EN LIGNE (Stripe Checkout, mode test) — métier avancé du Module 2
+    // =================================================================
+
+    // 1. « Payer en ligne » (POST + CSRF) : seulement l'id de la facture, le montant est lu en base
+    'facture-payer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . url('mes-factures'));
+            exit;
+        }
+        $id = FactureController::idRecu($_POST['id_facture'] ?? '');
+        $res = (new PaiementController())->demarrer($id, AuthController::currentUser());
+        if (isset($res['url'])) {
+            header('Location: ' . $res['url'], true, 303);   // page de paiement hébergée par Stripe
+            exit;
+        }
+        AuthController::flash('error', $res['error'] ?? 'Paiement impossible.');
+        header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
+        exit;
+    },
+
+    // 2. Retour de Stripe : le paiement est VÉRIFIÉ auprès de Stripe avant d'être enregistré
+    'paiement-retour' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $sessionId = is_string($_GET['session_id'] ?? null) ? $_GET['session_id'] : '';
+        $res = (new PaiementController())->confirmer($sessionId, AuthController::currentUser());
+        AuthController::flash($res['type'], $res['message']);
+        header('Location: ' . ($res['idFacture'] > 0 ? url('facture-voir', ['id' => $res['idFacture']]) : url('mes-factures')));
+        exit;
+    },
+
+    // 3. Le citoyen a quitté la page Stripe sans payer
+    'paiement-annule' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $id = FactureController::idRecu($_GET['facture'] ?? '');
+        if ($id > 0) {
+            (new PaiementController())->annuler($id, AuthController::currentUser());
+        }
+        AuthController::flash('info', 'Paiement annulé : votre facture reste à payer.');
+        header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
         exit;
     },
 

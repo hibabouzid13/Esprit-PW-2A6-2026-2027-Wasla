@@ -3,7 +3,8 @@
  * Vue : détail d'une facture — Front Office — Module 2 (Hiba).
  * Variables reçues : $facture (FactureModel, déjà vérifiée : elle appartient au citoyen connecté),
  *                    $precedente (FactureModel|null : facture précédente du même fournisseur, même périmètre),
- *                    $analyse (AnalyseFactureModel|null : météo de la période + niveau, AnalyseFactureController).
+ *                    $analyse (AnalyseFactureModel|null : météo de la période + niveau, AnalyseFactureController),
+ *                    $paiements (list<PaiementModel> : paiements Stripe de la facture), $paiementEnLigne (bool : Stripe configuré).
  * Depuis cette page : modifier, supprimer (POST + confirmation) ou analyser la facture dans Factures & IA.
  */
 require_once __DIR__ . '/partials/ui.php';
@@ -99,6 +100,15 @@ if ($precedente !== null) {
             <div class="bill-fact"><dt>Enregistrée le</dt><dd><?= e(dateFr($facture->getDateAjout(), true)) ?></dd></div>
           </dl>
 
+<?php if (!$payee && $paiementEnLigne): ?>
+          <!-- Métier avancé : paiement en ligne (Stripe Checkout, mode test). Seul l'id part : le montant est lu en base. -->
+          <form class="bill-pay" method="post" action="<?= url('facture-payer') ?>">
+            <?= csrfField() ?>
+            <input type="hidden" name="id_facture" value="<?= $id ?>">
+            <button class="bill-btn bill-btn--pay" type="submit"><span data-icon="lock"></span>Payer en ligne · <?= e(number_format($facture->getMontant(), 3, ',', ' ')) ?> TND</button>
+            <p class="bill-muted">Paiement sécurisé par Stripe (mode test : carte 4242 4242 4242 4242).</p>
+          </form>
+<?php endif; ?>
           <div class="bill-ticket__actions">
             <a class="bill-btn bill-btn--white" href="<?= url('facture-modifier', ['id' => $id]) ?>"><span data-icon="pencil"></span>Modifier la facture</a>
             <form method="post" action="<?= url('facture-supprimer') ?>" data-confirm="Supprimer la <?= e(lcfirst($titre)) ?> ?<?= $nbReclamations['total'] > 0 ? ' Ses ' . $nbReclamations['total'] . ' réclamation(s) seront aussi supprimées.' : '' ?> Cette action est définitive.">
@@ -179,6 +189,23 @@ if ($precedente !== null) {
               </div>
             </div>
             <p class="bill-meteo__source">Données météo : <a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo.com</a> (CC BY 4.0) · analyse du <?= e(dateFr($analyse->getDateAnalyse(), true)) ?></p>
+          </article>
+<?php endif; ?>
+<?php if ($paiements !== []): ?>
+          <!-- Paiements en ligne de CETTE facture (jointure facture → paiement) -->
+          <article class="bill-panel bill-glass bill-payments" aria-labelledby="paiements-titre">
+            <h2 id="paiements-titre"><span data-icon="lock"></span>Paiements en ligne</h2>
+            <ul class="bill-payments__list">
+<?php foreach ($paiements as $p): $st = $p->getStatut(); ?>
+              <li>
+                <span>
+                  <b><?= e(StripeController::formatMontant($p->getMontantStripe(), $p->getDevise())) ?></b>
+                  <span class="bill-muted"><?= e(dateFr($p->getDatePaiement() ?? $p->getDateCreation(), true)) ?></span>
+                </span>
+                <span class="bill-chip <?= $st === 'payee' ? 'bill-chip--ok' : ($st === 'en_attente' ? 'bill-chip--due' : 'bill-chip--paid') ?>"><?= e(PaiementController::statutLabel($st)) ?></span>
+              </li>
+<?php endforeach; ?>
+            </ul>
           </article>
 <?php endif; ?>
           <!-- 2e entité : les réclamations de CETTE facture (jointure facture → reclamation) -->
