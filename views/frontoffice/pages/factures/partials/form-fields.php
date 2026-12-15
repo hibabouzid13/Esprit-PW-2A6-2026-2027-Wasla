@@ -28,6 +28,26 @@ $options = [
     'eau'         => ['Eau · SONEDE', 'Abonnement 8 ou 9 chiffres · consommation en m³'],
 ];
 ?>
+<?php if ($etapes && LectureFactureController::estConfigure()): ?>
+            <!-- Remplir depuis une photo (Gemini Vision) : facture-photo.js → route facture-lire-photo.
+                 Le champ fichier n'a PAS d'attribut name : la photo n'est jamais envoyée avec le formulaire. -->
+            <section class="bill-photo" data-bill-photo data-action="<?= e(url('facture-lire-photo')) ?>">
+              <div class="bill-photo__head">
+                <span class="bill-photo__ico" aria-hidden="true"><span data-icon="sparkles"></span></span>
+                <div>
+                  <p class="bill-photo__title">Remplir depuis une photo</p>
+                  <p class="bill-photo__sub">Prenez votre facture en photo : l'IA remplit les champs, vous vérifiez avant d'enregistrer.</p>
+                </div>
+              </div>
+              <div class="bill-photo__row">
+                <label class="bill-btn bill-btn--glass bill-photo__pick" for="<?= $p ?>-photo"><span data-icon="plus"></span><span data-photo-pick-label>Choisir une photo</span></label>
+                <input class="sr-only" id="<?= $p ?>-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-photo-input>
+                <img class="bill-photo__preview" alt="Aperçu de la photo choisie" data-photo-preview hidden>
+                <button class="bill-btn bill-photo__read" type="button" data-photo-read disabled><span data-icon="sparkles"></span>Lire la facture</button>
+              </div>
+              <p class="bill-photo__status" data-photo-status role="status" aria-live="polite">JPG, PNG ou WebP · 5 Mo au maximum · la photo n'est pas conservée.</p>
+            </section>
+<?php endif; ?>
 <?php if ($etapes): ?>
             <ol class="bill-dots" aria-hidden="true"><li class="is-done"></li><li></li><li></li><li></li></ol>
             <p class="sr-only" data-wizard-status aria-live="polite"></p>

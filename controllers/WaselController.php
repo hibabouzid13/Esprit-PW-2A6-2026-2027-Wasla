@@ -32,8 +32,8 @@ class WaselController extends Controller
     /** Modèles gratuits essayés dans l'ordre si config/wasel.local.php n'en donne pas. */
     private const DEFAULT_MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
 
-    /** @return array{api_key: string, models: list<string>} */
-    private static function config(): array
+    /** Clé et modèles Gemini (aussi utilisés par LectureFactureController). @return array{api_key: string, models: list<string>} */
+    public static function config(): array
     {
         $file = __DIR__ . '/../config/wasel.local.php';
         $conf = is_file($file) ? require $file : [];

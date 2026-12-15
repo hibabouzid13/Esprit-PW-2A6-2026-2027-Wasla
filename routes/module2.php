@@ -98,6 +98,21 @@ return [
         require __DIR__ . '/../views/frontoffice/pages/factures/mes-factures.php';
     },
 
+    // Lecture de la PHOTO d'une facture (Gemini Vision) pour pré-remplir le formulaire d'ajout (fetch, JSON).
+    // Rien n'est enregistré : le citoyen vérifie puis valide le formulaire. Jeton CSRF vérifié par index.php.
+    'facture-lire-photo' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Méthode non autorisée.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        echo json_encode((new LectureFactureController())->lire($_FILES['photo'] ?? null), JSON_UNESCAPED_UNICODE);
+        exit;
+    },
+
     // Ajout
     'facture-ajouter' => function (): void {
         AuthController::requireRole(['citoyen']);
