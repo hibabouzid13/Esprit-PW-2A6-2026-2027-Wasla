@@ -17,7 +17,7 @@
 --   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur, reinitialisation_mdp,
 --             appareil_session, connexion_qr
 --   MODULE 1  interruption, signalement, confirmation, alerte, lieu_suivi, preference_alerte
---   MODULE 2  facture, consommation, analyse_facture, reclamation
+--   MODULE 2  facture, consommation, analyse_facture, reclamation, paiement
 --   MODULE 3  refuge_zone, reservation_refuge
 --   MODULE 4  installation_solaire, demande_assistance, reponse, personne_prioritaire
 --
@@ -407,6 +407,29 @@ CREATE TABLE IF NOT EXISTS analyse_facture (
     UNIQUE KEY uq_analyse_facture (id_facture),
     CONSTRAINT chk_analyse_jours CHECK ((jours_chauds IS NULL OR jours_chauds >= 0) AND (jours_froids IS NULL OR jours_froids >= 0)),
     CONSTRAINT fk_analyse_facture FOREIGN KEY (id_facture)
+        REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Paiement en ligne d'une facture via Stripe Checkout (mode test), géré par PaiementController.
+-- Relation 1-N : une facture peut avoir plusieurs tentatives (annulées), une seule « payee ».
+-- Le montant est copié depuis la facture au moment du paiement (preuve de ce qui a été payé).
+CREATE TABLE IF NOT EXISTS paiement (
+    id_paiement     INT           NOT NULL AUTO_INCREMENT,
+    id_facture      INT           NOT NULL,
+    stripe_session  VARCHAR(255)  NOT NULL,              -- identifiant de la session Stripe Checkout (cs_test_…)
+    stripe_paiement VARCHAR(255)  NULL,                  -- identifiant du paiement Stripe (pi_…), une fois payé
+    montant         DECIMAL(10,3) NOT NULL,              -- montant de la facture en dinars
+    montant_stripe  INT           NOT NULL,              -- montant envoyé à Stripe (millimes ou centimes)
+    devise          ENUM('tnd','eur') NOT NULL DEFAULT 'tnd',
+    statut          ENUM('en_attente','payee','annulee') NOT NULL DEFAULT 'en_attente',
+    date_creation   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_paiement   DATETIME      NULL,
+    PRIMARY KEY (id_paiement),
+    UNIQUE KEY uq_paiement_session (stripe_session),     -- un paiement Stripe n'est jamais compté deux fois
+    KEY idx_paiement_facture_statut (id_facture, statut),
+    CONSTRAINT chk_paiement_montant CHECK (montant > 0 AND montant_stripe > 0),
+    CONSTRAINT chk_paiement_date CHECK (statut <> 'payee' OR date_paiement IS NOT NULL),
+    CONSTRAINT fk_paiement_facture FOREIGN KEY (id_facture)
         REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

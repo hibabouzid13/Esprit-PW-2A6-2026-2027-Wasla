@@ -2,7 +2,7 @@
 /**
  * controllers/HttpClient.php — petit client HTTPS commun pour appeler une API externe (Module 2, Hiba).
  *
- * Utilisé par WaselController (Google Gemini) et MeteoController (Open-Meteo) ; réutilisable par tous
+ * Utilisé par WaselController (Google Gemini), MeteoController (Open-Meteo) et StripeController ; réutilisable par tous
  * les modules. Il passe par cURL s'il est chargé, sinon par les flux HTTPS de PHP (extension openssl) :
  * sous XAMPP, Apache ne charge souvent pas php_curl.dll alors que la ligne de commande y arrive.
  * Le certificat du serveur est TOUJOURS vérifié (jamais de verify_peer à false).
@@ -34,6 +34,18 @@ class HttpClient
     public static function postJson(string $url, array $headers, string $payload, int $timeout = 15): array
     {
         return self::envoyer('POST', $url, $headers, $payload, $timeout);
+    }
+
+    /**
+     * POST d'un formulaire (application/x-www-form-urlencoded), format attendu par l'API Stripe.
+     * @param list<string> $headers
+     * @param array<string, mixed> $champs  tableaux imbriqués acceptés (line_items[0][quantity]…)
+     * @return array{status: int, body: ?string, timeout: bool, error: string}
+     */
+    public static function postForm(string $url, array $headers, array $champs, int $timeout = 15): array
+    {
+        $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+        return self::envoyer('POST', $url, $headers, http_build_query($champs, '', '&', PHP_QUERY_RFC1738), $timeout);
     }
 
     /**
