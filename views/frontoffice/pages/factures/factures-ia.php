@@ -251,5 +251,5 @@ $title       = 'Factures & IA — WASLA';
 $description = 'Suivez vos factures d\'eau et d\'électricité, comprenez vos consommations et obtenez des conseils de Wasel pour économiser.';
 $currentPage = 'factures';
 $pageCss     = ['pages', 'services', 'factures'];
-$pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/services/core.js', 'js/factures-crud.js', 'js/services/factures.js'];
+$pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/services/core.js', 'js/factures-crud.js', 'js/services/factures.js', 'js/facture-photo.js'];
 require __DIR__ . '/../../layout.php';

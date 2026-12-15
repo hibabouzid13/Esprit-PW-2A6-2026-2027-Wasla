@@ -59,5 +59,5 @@ $title       = ($edition ? 'Modifier une facture' : 'Ajouter une facture') . ' â
 $description = 'Formulaire de facture STEG / SONEDE.';
 $currentPage = 'mes-factures';
 $pageCss     = ['pages', 'services', 'factures'];
-$pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/factures-crud.js'];
+$pageScripts = ['js/data.js', 'js/icons.js', 'js/layout.js', 'js/factures-crud.js', 'js/facture-photo.js'];
 require __DIR__ . '/../../layout.php';
