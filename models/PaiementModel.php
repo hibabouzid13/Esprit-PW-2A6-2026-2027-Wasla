@@ -20,8 +20,7 @@ class PaiementModel
     // ------------------------------------------------------------
     private int $idPaiement = 0;
     private int $idFacture = 0;
-    private string $stripeSession = '';
-    private ?string $stripePaiement = null;
+    private string $stripeIntent = '';
     private float $montant = 0.0;
     private int $montantStripe = 0;
     private string $devise = 'tnd';
@@ -38,8 +37,7 @@ class PaiementModel
     // ------------------------------------------------------------
     public function getIdPaiement(): int { return $this->idPaiement; }
     public function getIdFacture(): int { return $this->idFacture; }
-    public function getStripeSession(): string { return $this->stripeSession; }
-    public function getStripePaiement(): ?string { return $this->stripePaiement; }
+    public function getStripeIntent(): string { return $this->stripeIntent; }
     public function getMontant(): float { return $this->montant; }
     public function getMontantStripe(): int { return $this->montantStripe; }
     public function getDevise(): string { return $this->devise; }
@@ -52,8 +50,7 @@ class PaiementModel
     // ------------------------------------------------------------
     public function setIdPaiement(int $v): void { $this->idPaiement = $v; }
     public function setIdFacture(int $v): void { $this->idFacture = $v; }
-    public function setStripeSession(string $v): void { $this->stripeSession = $v; }
-    public function setStripePaiement(?string $v): void { $this->stripePaiement = $v; }
+    public function setStripeIntent(string $v): void { $this->stripeIntent = $v; }
     public function setMontant(float $v): void { $this->montant = $v; }
     public function setMontantStripe(int $v): void { $this->montantStripe = $v; }
     public function setDevise(string $v): void { $this->devise = $v; }
@@ -67,8 +64,7 @@ class PaiementModel
         $p = new self();
         $p->setIdPaiement((int) ($row['id_paiement'] ?? 0));
         $p->setIdFacture((int) ($row['id_facture'] ?? 0));
-        $p->setStripeSession((string) ($row['stripe_session'] ?? ''));
-        $p->setStripePaiement(isset($row['stripe_paiement']) && $row['stripe_paiement'] !== '' ? (string) $row['stripe_paiement'] : null);
+        $p->setStripeIntent((string) ($row['stripe_intent'] ?? ''));
         $p->setMontant((float) ($row['montant'] ?? 0));
         $p->setMontantStripe((int) ($row['montant_stripe'] ?? 0));
         $p->setDevise((string) ($row['devise'] ?? 'tnd'));

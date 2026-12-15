@@ -410,14 +410,13 @@ CREATE TABLE IF NOT EXISTS analyse_facture (
         REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Paiement en ligne d'une facture via Stripe Checkout (mode test), géré par PaiementController.
+-- Paiement en ligne d'une facture (Stripe PaymentIntents, mode test, formulaire de carte sur WASLA), géré par PaiementController.
 -- Relation 1-N : une facture peut avoir plusieurs tentatives (annulées), une seule « payee ».
 -- Le montant est copié depuis la facture au moment du paiement (preuve de ce qui a été payé).
 CREATE TABLE IF NOT EXISTS paiement (
     id_paiement     INT           NOT NULL AUTO_INCREMENT,
     id_facture      INT           NOT NULL,
-    stripe_session  VARCHAR(255)  NOT NULL,              -- identifiant de la session Stripe Checkout (cs_test_…)
-    stripe_paiement VARCHAR(255)  NULL,                  -- identifiant du paiement Stripe (pi_…), une fois payé
+    stripe_intent   VARCHAR(255)  NOT NULL,              -- identifiant de l'intention de paiement Stripe (pi_…)
     montant         DECIMAL(10,3) NOT NULL,              -- montant de la facture en dinars
     montant_stripe  INT           NOT NULL,              -- montant envoyé à Stripe (millimes ou centimes)
     devise          ENUM('tnd','eur') NOT NULL DEFAULT 'tnd',
@@ -425,7 +424,7 @@ CREATE TABLE IF NOT EXISTS paiement (
     date_creation   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_paiement   DATETIME      NULL,
     PRIMARY KEY (id_paiement),
-    UNIQUE KEY uq_paiement_session (stripe_session),     -- un paiement Stripe n'est jamais compté deux fois
+    UNIQUE KEY uq_paiement_intent (stripe_intent),       -- un paiement Stripe n'est jamais compté deux fois
     KEY idx_paiement_facture_statut (id_facture, statut),
     CONSTRAINT chk_paiement_montant CHECK (montant > 0 AND montant_stripe > 0),
     CONSTRAINT chk_paiement_date CHECK (statut <> 'payee' OR date_paiement IS NOT NULL),

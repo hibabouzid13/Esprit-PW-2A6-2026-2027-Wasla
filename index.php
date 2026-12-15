@@ -88,9 +88,8 @@ header('X-Frame-Options: DENY');                                // anti clickjac
 header('X-Content-Type-Options: nosniff');                      // pas de « devinette » du type MIME
 header('Referrer-Policy: strict-origin-when-cross-origin');
 // CSP : scripts uniquement depuis nos fichiers .js (aucun <script> en ligne, aucun onclick="…"),
-// aucun plugin (<object>, <embed>), connexions fetch() vers notre serveur seulement.
-// form-action : nos formulaires, plus la page de paiement Stripe (« Payer en ligne » redirige vers elle, Module 2)
-header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com; base-uri 'self'");
+// aucun plugin (<object>, <embed>), connexions fetch() vers notre serveur seulement
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
 // Fonctions du navigateur : caméra (reconnaissance faciale) et géolocalisation (carte des refuges) pour notre site seulement
 header('Permissions-Policy: camera=(self), microphone=(), geolocation=(self), payment=(), usb=()');
 header('Cross-Origin-Opener-Policy: same-origin');            // une autre fenêtre ne peut pas manipuler la nôtre

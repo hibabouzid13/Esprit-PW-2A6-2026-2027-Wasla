@@ -197,7 +197,8 @@ return [
     },
 
     // =================================================================
-    // PAIEMENT EN LIGNE (Stripe Checkout, mode test) — métier avancé du Module 2
+    // PAIEMENT EN LIGNE (Stripe, mode test) — métier avancé du Module 2
+    // Le formulaire de carte est affiché sur une page WASLA : le citoyen ne voit que des dinars.
     // =================================================================
 
     // 1. « Payer en ligne » (POST + CSRF) : seulement l'id de la facture, le montant est lu en base
@@ -209,26 +210,47 @@ return [
         }
         $id = FactureController::idRecu($_POST['id_facture'] ?? '');
         $res = (new PaiementController())->demarrer($id, AuthController::currentUser());
-        if (isset($res['url'])) {
-            header('Location: ' . $res['url'], true, 303);   // page de paiement hébergée par Stripe
+        if (isset($res['error'])) {
+            AuthController::flash('error', $res['error']);
+            header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
             exit;
         }
-        AuthController::flash('error', $res['error'] ?? 'Paiement impossible.');
-        header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
+        header('Location: ' . url('facture-paiement', ['id' => $id]), true, 303);
         exit;
     },
 
-    // 2. Retour de Stripe : le paiement est VÉRIFIÉ auprès de Stripe avant d'être enregistré
+    // 2. Page WASLA de paiement : montant en dinars + formulaire de carte Stripe (Stripe Elements)
+    'facture-paiement' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        $id = FactureController::idRecu($_GET['id'] ?? '');
+        $res = (new PaiementController())->pagePaiement($id, AuthController::currentUser());
+        if (isset($res['dejaPayee'])) {
+            header('Location: ' . url('paiement-retour', ['payment_intent' => $res['dejaPayee']]));
+            exit;
+        }
+        if (isset($res['error'])) {
+            AuthController::flash('error', $res['error']);
+            header('Location: ' . ($id > 0 ? url('facture-voir', ['id' => $id]) : url('mes-factures')));
+            exit;
+        }
+        $facture = $res['facture'];
+        $clientSecret = $res['clientSecret'];
+        // CSP élargie à Stripe pour CETTE page seulement (script et cadre du formulaire de carte)
+        header('Content-Security-Policy: ' . StripeController::cspPaiement());
+        require __DIR__ . '/../views/frontoffice/pages/factures/facture-paiement.php';
+    },
+
+    // 3. Retour après la carte : le paiement est VÉRIFIÉ auprès de Stripe avant d'être enregistré
     'paiement-retour' => function (): void {
         AuthController::requireRole(['citoyen']);
-        $sessionId = is_string($_GET['session_id'] ?? null) ? $_GET['session_id'] : '';
-        $res = (new PaiementController())->confirmer($sessionId, AuthController::currentUser());
+        $intentId = is_string($_GET['payment_intent'] ?? null) ? $_GET['payment_intent'] : '';
+        $res = (new PaiementController())->confirmer($intentId, AuthController::currentUser());
         AuthController::flash($res['type'], $res['message']);
         header('Location: ' . ($res['idFacture'] > 0 ? url('facture-voir', ['id' => $res['idFacture']]) : url('mes-factures')));
         exit;
     },
 
-    // 3. Le citoyen a quitté la page Stripe sans payer
+    // 4. Le citoyen renonce au paiement
     'paiement-annule' => function (): void {
         AuthController::requireRole(['citoyen']);
         $id = FactureController::idRecu($_GET['facture'] ?? '');

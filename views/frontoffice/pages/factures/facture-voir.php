@@ -105,7 +105,7 @@ if ($precedente !== null) {
           <form class="bill-pay" method="post" action="<?= url('facture-payer') ?>">
             <?= csrfField() ?>
             <input type="hidden" name="id_facture" value="<?= $id ?>">
-            <button class="bill-btn bill-btn--pay" type="submit"><span data-icon="lock"></span>Payer en ligne · <?= e(number_format($facture->getMontant(), 3, ',', ' ')) ?> TND</button>
+            <button class="bill-btn bill-btn--pay" type="submit"><span data-icon="lock"></span>Payer en ligne · <?= e(FactureController::formatMontant($facture->getMontant())) ?></button>
             <p class="bill-muted">Paiement sécurisé par Stripe (mode test : carte 4242 4242 4242 4242).</p>
           </form>
 <?php endif; ?>
@@ -199,7 +199,7 @@ if ($precedente !== null) {
 <?php foreach ($paiements as $p): $st = $p->getStatut(); ?>
               <li>
                 <span>
-                  <b><?= e(StripeController::formatMontant($p->getMontantStripe(), $p->getDevise())) ?></b>
+                  <b><?= e(FactureController::formatMontant($p->getMontant())) ?></b>
                   <span class="bill-muted"><?= e(dateFr($p->getDatePaiement() ?? $p->getDateCreation(), true)) ?></span>
                 </span>
                 <span class="bill-chip <?= $st === 'payee' ? 'bill-chip--ok' : ($st === 'en_attente' ? 'bill-chip--due' : 'bill-chip--paid') ?>"><?= e(PaiementController::statutLabel($st)) ?></span>
