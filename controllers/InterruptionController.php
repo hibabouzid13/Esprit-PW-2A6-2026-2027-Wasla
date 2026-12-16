@@ -158,7 +158,8 @@ class InterruptionController extends Controller
      * Fil du « Centre de notifications » (service Alertes personnalisées), construit UNIQUEMENT
      * depuis les interruptions du Back Office : une notification par interruption.
      *   en_cours (ou planifiée déjà commencée) → sévérité « critique », active
-     *   planifiee à venir                      → sévérité « elevee », active
+     *   planifiee qui commence dans les 24 h    → sévérité « elevee », active
+     *   planifiee plus tard                    → sévérité « moderee », active
      *   terminee                               → sévérité « info », historique (non active)
      *
      * @return array<int, array<string, mixed>>
@@ -197,7 +198,8 @@ class InterruptionController extends Controller
                           . ', rétablissement prévu le ' . $fmt($i->getDateFinPrevue()) . '.';
                 $date     = $i->getDatePublication();
             } else {
-                $severity = 'elevee';
+                // Règle métier « Mes alertes » : une coupure proche (moins de 24 h) est plus grave
+                $severity = $debut - $now <= 86400 ? 'elevee' : 'moderee';
                 $title    = $quoi . ' programmée — ' . $gov;
                 $text     = 'Cause : ' . $i->getCause() . '. Du ' . $fmt($i->getDateDebut())
                           . ' au ' . $fmt($i->getDateFinPrevue()) . '.';
@@ -213,6 +215,7 @@ class InterruptionController extends Controller
                 'title'    => $title,
                 'text'     => $text,
                 'gov'      => $gov,
+                'id_zone'  => $i->getIdZone(),           // filtrage par lieux suivis (PreferenceAlerteController)
                 'area'     => 'Tout le gouvernorat',
                 'date'     => date('c', strtotime((string) $date)),
             ];
