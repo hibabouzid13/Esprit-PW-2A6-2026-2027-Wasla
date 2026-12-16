@@ -308,6 +308,7 @@ CREATE TABLE IF NOT EXISTS lieu_suivi (
     libelle        VARCHAR(60)  NOT NULL,       -- ex. « Maison », « Bureau »
     id_zone        INT          NOT NULL,
     quartier       VARCHAR(100) NULL,
+    actif          TINYINT(1)   NOT NULL DEFAULT 1,   -- 0 = alertes en pause pour ce lieu
     date_ajout     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_lieu),
     UNIQUE KEY uq_lieu_libelle (id_utilisateur, libelle),
@@ -320,6 +321,9 @@ CREATE TABLE IF NOT EXISTS lieu_suivi (
 -- Préférences d'alerte d'un utilisateur (1 ligne par utilisateur : relation 1-1).
 CREATE TABLE IF NOT EXISTS preference_alerte (
     id_utilisateur INT        NOT NULL,
+    alerte_eau           TINYINT(1) NOT NULL DEFAULT 1,
+    alerte_electricite   TINYINT(1) NOT NULL DEFAULT 1,
+    uniquement_mes_lieux TINYINT(1) NOT NULL DEFAULT 1,   -- seulement les gouvernorats de mes lieux actifs
     gravite_min    ENUM('info','moderee','elevee','critique') NOT NULL DEFAULT 'moderee',
     canal_site     TINYINT(1) NOT NULL DEFAULT 1,
     canal_email    TINYINT(1) NOT NULL DEFAULT 0,

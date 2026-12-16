@@ -196,10 +196,89 @@ return [
         echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
         exit;
     },
-    // Service « Alertes personnalisées »
+    // Service « Alertes personnalisées » (page publique)
+    // Citoyen connecté : ses lieux et préférences viennent de la base, et le SERVEUR filtre les alertes.
     'alertes' => function (): void {
         $alertFeed = (new InterruptionController())->getAlertFeed();   // notifications = interruptions du Back Office
+        $user      = AuthController::currentUser();
+        $canFollow = $user !== null && $user->getRole() === 'citoyen';
+        $lieux     = [];
+        $pref      = null;
+        $zones     = [];
+        if ($canFollow) {
+            $lieux     = (new LieuSuiviController())->getByUser($user->getIdUtilisateur());
+            $pref      = (new PreferenceAlerteController())->get($user->getIdUtilisateur());
+            $alertFeed = PreferenceAlerteController::filterFeed($alertFeed, $pref, $lieux);
+            $zones     = (new ZoneController())->getGouvernorats();
+        }
+        $alertConfig = [
+            'canFollow' => $canFollow,
+            'maxPlaces' => LieuSuiviController::MAX_LIEUX,
+            'places'    => LieuSuiviController::toJs($lieux),
+            'prefs'     => $pref !== null ? PreferenceAlerteController::toJs($pref) : null,
+        ];
+        $placeErrors = $_SESSION['place_errors'] ?? [];
+        $placeOld    = $_SESSION['place_old'] ?? [];
+        $prefErrors  = $_SESSION['pref_errors'] ?? [];
+        unset($_SESSION['place_errors'], $_SESSION['place_old'], $_SESSION['pref_errors']);
         require __DIR__ . '/../views/frontoffice/pages/interruptions/alertes.php';
+    },
+    // « Mes lieux » : ajout (sans id_lieu) ou modification (avec id_lieu) d'un lieu suivi (POST, citoyen)
+    'lieu-enregistrer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $moi        = AuthController::currentUser()->getIdUtilisateur();
+            $controller = new LieuSuiviController();
+            $id         = m1_id('id_lieu');
+            $errors     = $id === null ? $controller->create($_POST, $moi) : $controller->update($id, $moi, $_POST);
+            if (isset($errors['_'])) {
+                AuthController::flash('error', $errors['_']);
+            } elseif ($errors) {
+                // La modale se rouvre avec la saisie et les erreurs
+                $_SESSION['place_errors'] = $errors;
+                $_SESSION['place_old'] = m1_old($_POST, ['type_lieu', 'libelle', 'id_zone', 'quartier']) + ['id_lieu' => (string) ($id ?? '')];
+                AuthController::flash('error', 'Le lieu n\'a pas pu être enregistré : vérifiez le formulaire.');
+            } else {
+                AuthController::flash('success', $id === null ? 'Ce lieu est maintenant suivi.' : 'Le lieu a été modifié.');
+            }
+        }
+        header('Location: ' . url('alertes'));
+        exit;
+    },
+    // « Mes lieux » : mettre en pause / réactiver les alertes d'un lieu (POST, citoyen)
+    'lieu-activer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $erreur = (new LieuSuiviController())->toggle(m1_id('id_lieu') ?? 0, AuthController::currentUser()->getIdUtilisateur());
+            AuthController::flash($erreur === null ? 'success' : 'error', $erreur ?? 'Alertes du lieu mises à jour.');
+        }
+        header('Location: ' . url('alertes'));
+        exit;
+    },
+    // « Mes lieux » : ne plus suivre un lieu (POST, citoyen)
+    'lieu-supprimer' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $erreur = (new LieuSuiviController())->delete(m1_id('id_lieu') ?? 0, AuthController::currentUser()->getIdUtilisateur());
+            AuthController::flash($erreur === null ? 'success' : 'error', $erreur ?? 'Lieu supprimé.');
+        }
+        header('Location: ' . url('alertes'));
+        exit;
+    },
+    // « Mes alertes » : enregistrement des préférences (POST, citoyen)
+    'alertes-preferences' => function (): void {
+        AuthController::requireRole(['citoyen']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = (new PreferenceAlerteController())->save($_POST, AuthController::currentUser()->getIdUtilisateur());
+            if ($errors) {
+                $_SESSION['pref_errors'] = $errors;
+                AuthController::flash('error', 'Les préférences n\'ont pas pu être enregistrées : vérifiez le formulaire.');
+            } else {
+                AuthController::flash('success', 'Préférences enregistrées.');
+            }
+        }
+        header('Location: ' . url('alertes', [], 'alert-prefs'));
+        exit;
     },
     // Back Office : liste des interruptions
     'admin-interruptions' => function (): void {
