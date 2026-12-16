@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>WASLA — Diagramme de cas d'utilisation du Module 4</title>
+<style>
+  body{margin:0;padding:24px;background:#f6f9fb;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#0f2a3d}
+  h1{text-align:center;margin:0 0 4px;font-size:22px}
+  .sub{text-align:center;color:#5b6b78;font-size:13px;margin-bottom:16px}
+  .card{background:#fff;border:1px solid #dbe4ea;border-radius:12px;padding:12px;overflow-x:auto}
+  .note{font-size:12.5px;color:#5b6b78;margin:10px 4px 0;line-height:1.55}
+  code{background:#eef3f6;padding:1px 4px;border-radius:4px;font-size:12px}
+  svg text{font-family:Inter,"Segoe UI",Arial,sans-serif}
+</style>
+</head>
+<body>
+<h1>WASLA — Diagramme de cas d'utilisation du Module 4</h1>
+<div class="sub">Assistance d'urgence, solaire &amp; fournisseurs · Bechir Hellali · PW 2A6, Esprit 2026-2027</div>
+<div class="card"><svg id="uc" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<p class="note">
+Bénévole, Fournisseur et Propriétaire solaire <b>héritent</b> de Citoyen, qui hérite de Visiteur : ils peuvent aussi faire tous leurs cas d'utilisation.
+Tous les cas d'utilisation des acteurs connectés exigent une session (<code>AuthController::requireRole</code>) : l'authentification fait partie du module commun.
+À chaque changement important (réponse reçue, réponse acceptée, déclaration vérifiée…), le système envoie une notification à l'utilisateur concerné.
+</p>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("uc");
+  const el = (tag, attrs, parent = svg) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    parent.appendChild(n);
+    return n;
+  };
+
+  // ---- Géométrie ----
+  const COL = { L: 600, M: 850, R: 1090 };      // centres des colonnes de cas d'utilisation
+  const RX = { L: 150, M: 95, R: 130 }, RY = 25;
+  const ROW_H = 62, PKG_PAD_TOP = 34, PKG_GAP = 16;
+  const SYS = { x: 410, w: 840 };
+  const LEFT_X = 150, ADMIN_X = 1350;
+
+  // ---- Paquetages et cas d'utilisation ----
+  // col : L (acteurs du Front Office), M (extensions), R (administrateur)
+  const packages = [
+    { titre: "Demandes d'assistance & réponses", color: "#1b7f79", items: [
+      { id: "relais",    col: "L", row: 0, txt: "Consulter le relais de voisinage" },
+      { id: "publier",   col: "L", row: 1, txt: "Publier une demande / offre d'aide" },
+      { id: "interv",    col: "L", row: 2, txt: "Demander une intervention à un fournisseur" },
+      { id: "modDem",    col: "L", row: 3, txt: "Modifier / supprimer sa demande" },
+      { id: "statDem",   col: "L", row: 4, txt: "Changer le statut de sa demande" },
+      { id: "accRep",    col: "L", row: 5, txt: "Accepter / refuser une réponse" },
+      { id: "repondre",  col: "L", row: 6, txt: "Répondre à une demande" },
+      { id: "recharge",  col: "M", row: 6, txt: "Proposer une recharge solaire" },
+      { id: "admDem",    col: "R", row: 0, txt: "Consulter toutes les demandes et réponses" },
+    ]},
+    { titre: "Comptes fournisseurs", color: "#c06c00", items: [
+      { id: "annuaire",  col: "L", row: 0, txt: "Consulter l'annuaire des fournisseurs" },
+      { id: "inscFour",  col: "L", row: 1, txt: "S'inscrire comme fournisseur" },
+      { id: "profil",    col: "L", row: 2, txt: "Gérer son profil (mot de passe, suppression)" },
+      { id: "admFour",   col: "R", row: 0, txt: "Gérer les comptes fournisseurs (CRUD)" },
+      { id: "verifier",  col: "M", row: 1, txt: "Vérifier un fournisseur" },
+      { id: "suspFour",  col: "M", row: 2, txt: "Suspendre / réactiver" },
+    ]},
+    { titre: "Comptes solidaires (bénévoles & propriétaires)", color: "#6a4fb3", items: [
+      { id: "mdpSol",    col: "L", row: 0, txt: "Changer son mot de passe" },
+      { id: "admSol",    col: "R", row: 0, txt: "Gérer les comptes solidaires (CRUD)" },
+      { id: "attrib",    col: "M", row: 1, txt: "Attribuer / retirer un rôle" },
+    ]},
+    { titre: "Installations solaires", color: "#a77d00", items: [
+      { id: "ajoutInst", col: "L", row: 0, txt: "Ajouter une installation solaire" },
+      { id: "modInst",   col: "L", row: 1, txt: "Modifier / supprimer son installation" },
+      { id: "dispo",     col: "L", row: 2, txt: "Changer la disponibilité" },
+      { id: "admInst",   col: "R", row: 0, txt: "Superviser les installations" },
+    ]},
+    { titre: "Priorité santé", color: "#c0392b", items: [
+      { id: "pageSante", col: "L", row: 0, txt: "Consulter la page Priorité santé" },
+      { id: "declarer",  col: "L", row: 1, txt: "Déclarer une personne prioritaire" },
+      { id: "suivreDec", col: "L", row: 2, txt: "Suivre / modifier / supprimer ses déclarations" },
+      { id: "admListe",  col: "R", row: 0, txt: "Consulter les déclarations (données masquées)" },
+      { id: "admVerif",  col: "R", row: 1, txt: "Vérifier, suivre et prioriser une déclaration" },
+    ]},
+  ];
+
+  // Calcul des positions
+  const uc = {};
+  let y = 70;
+  const pkgBoxes = [];
+  for (const p of packages) {
+    const rows = Math.max(...p.items.map(i => i.row)) + 1;
+    const h = PKG_PAD_TOP + rows * ROW_H + 6;
+    pkgBoxes.push({ p, y, h });
+    for (const i of p.items) uc[i.id] = { ...i, cx: COL[i.col], cy: y + PKG_PAD_TOP + i.row * ROW_H + ROW_H / 2, rx: RX[i.col], color: p.color };
+    y += h + PKG_GAP;
+  }
+  const sysBottom = y + 10;
+  const H = sysBottom + 30, W = 1440;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.width = "100%";
+  svg.style.minWidth = "1100px";
+  svg.style.height = "auto";
+  svg.style.display = "block";
+
+  // Marqueurs
+  const defs = el("defs", {});
+  const m1 = el("marker", { id: "open", viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 9, markerHeight: 9, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10", fill: "none", stroke: "#3c5466", "stroke-width": 1.4 }, m1);
+  const m2 = el("marker", { id: "tri", viewBox: "0 0 12 12", refX: 12, refY: 6, markerWidth: 13, markerHeight: 13, orient: "auto" }, defs);
+  el("path", { d: "M0,0 L12,6 L0,12 Z", fill: "#fff", stroke: "#3c5466", "stroke-width": 1.3 }, m2);
+
+  // Système
+  el("rect", { x: SYS.x, y: 30, width: SYS.w, height: sysBottom - 30, rx: 14, fill: "#fbfdfe", stroke: "#0f4c75", "stroke-width": 2 });
+  const st = el("text", { x: SYS.x + SYS.w / 2, y: 54, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "#0f4c75" });
+  st.textContent = "Système WASLA — Module 4";
+
+  // Paquetages
+  for (const b of pkgBoxes) {
+    el("rect", { x: SYS.x + 14, y: b.y, width: SYS.w - 28, height: b.h, rx: 10, fill: b.p.color, "fill-opacity": 0.05, stroke: b.p.color, "stroke-opacity": 0.5, "stroke-dasharray": "5 4" });
+    const t = el("text", { x: SYS.x + 26, y: b.y + 19, "font-size": 12.5, "font-weight": 700, fill: b.p.color });
+    t.textContent = "« " + b.p.titre + " »";
+  }
+
+  // Acteurs
+  const avg = ids => ids.reduce((s, id) => s + uc[id].cy, 0) / ids.length;
+  const actors = {
+    visiteur:     { x: LEFT_X, y: uc.relais.cy + 5,               nom: "Visiteur" },
+    citoyen:      { x: LEFT_X, y: avg(["publier", "accRep"]),     nom: "Citoyen" },
+    fournisseur:  { x: LEFT_X, y: avg(["repondre", "profil"]) + 40, nom: "Fournisseur" },
+    benevole:     { x: LEFT_X, y: uc.mdpSol.cy - 10,              nom: "Bénévole" },
+    proprietaire: { x: LEFT_X, y: avg(["ajoutInst", "dispo"]),    nom: "Propriétaire solaire" },
+    admin:        { x: ADMIN_X, y: avg(["admDem", "admVerif"]),   nom: "Administrateur" },
+  };
+
+  const links = [
+    ["visiteur", "relais"], ["visiteur", "annuaire"], ["visiteur", "inscFour"], ["visiteur", "pageSante"],
+    ["citoyen", "publier"], ["citoyen", "interv"], ["citoyen", "modDem"], ["citoyen", "statDem"], ["citoyen", "accRep"],
+    ["citoyen", "declarer"], ["citoyen", "suivreDec"],
+    ["fournisseur", "repondre"], ["fournisseur", "profil"],
+    ["benevole", "repondre"], ["benevole", "mdpSol"],
+    ["proprietaire", "repondre"], ["proprietaire", "mdpSol"], ["proprietaire", "ajoutInst"], ["proprietaire", "modInst"], ["proprietaire", "dispo"],
+    ["admin", "admDem"], ["admin", "admFour"], ["admin", "admSol"], ["admin", "admInst"], ["admin", "admListe"], ["admin", "admVerif"],
+  ];
+  const linkLayer = el("g", {});
+  for (const [a, u] of links) {
+    const A = actors[a], U = uc[u];
+    const left = A.x < SYS.x;
+    el("line", { x1: A.x + (left ? 26 : -26), y1: A.y - 8, x2: U.cx + (left ? -U.rx : U.rx), y2: U.cy, stroke: "#7d93a3", "stroke-width": 1.1 }, linkLayer);
+  }
+
+  // Extensions « extend » (de l'extension vers le cas de base)
+  const extend = [["recharge", "repondre"], ["verifier", "admFour"], ["suspFour", "admFour"], ["attrib", "admSol"]];
+  for (const [from, to] of extend) {
+    const F = uc[from], T = uc[to];
+    const dx = T.cx - F.cx, dy = T.cy - F.cy;
+    const ang = Math.atan2(dy, dx);
+    const edge = (U, a) => [U.cx + U.rx * Math.cos(a), U.cy + RY * Math.sin(a)];
+    const [x1, y1] = edge(F, ang), [x2, y2] = edge(T, ang + Math.PI);
+    el("line", { x1, y1, x2, y2, stroke: "#3c5466", "stroke-width": 1.2, "stroke-dasharray": "6 4", "marker-end": "url(#open)" });
+    const lt = el("text", { x: (x1 + x2) / 2 + 4, y: (y1 + y2) / 2 - 5, "font-size": 10.5, fill: "#3c5466", "font-style": "italic" });
+    lt.textContent = "«extend»";
+  }
+
+  // Généralisation : Citoyen → Visiteur ; Bénévole, Fournisseur, Propriétaire → Citoyen
+  const gen = (child, parent, gx) => {
+    const C = actors[child], P = actors[parent];
+    el("polyline", { points: `${C.x - 24},${C.y - 8} ${gx},${C.y - 8} ${gx},${P.y + 2} ${P.x - 22},${P.y + 2}`, fill: "none", stroke: "#3c5466", "stroke-width": 1.2, "marker-end": "url(#tri)" });
+  };
+  gen("citoyen", "visiteur", 70);
+  gen("fournisseur", "citoyen", 50);
+  gen("benevole", "citoyen", 50);
+  gen("proprietaire", "citoyen", 50);
+
+  // Ellipses (au-dessus des traits)
+  const wrap = (s, n = 27) => {
+    if (s.length <= n) return [s];
+    const words = s.split(" "); const lines = [""];
+    for (const w of words) {
+      const cur = lines[lines.length - 1];
+      if ((cur + " " + w).trim().length > n && lines.length < 2) lines.push(w);
+      else lines[lines.length - 1] = (cur + " " + w).trim();
+    }
+    return lines;
+  };
+  for (const id in uc) {
+    const U = uc[id];
+    el("ellipse", { cx: U.cx, cy: U.cy, rx: U.rx, ry: RY, fill: "#fff", stroke: U.color, "stroke-width": 1.6 });
+    const lines = wrap(U.txt, U.col === "M" ? 18 : 30);
+    lines.forEach((l, k) => {
+      const t = el("text", { x: U.cx, y: U.cy + 4 + (k - (lines.length - 1) / 2) * 14, "text-anchor": "middle", "font-size": 11.6, fill: "#0f2a3d" });
+      t.textContent = l;
+    });
+  }
+
+  // Bonshommes
+  for (const k in actors) {
+    const A = actors[k], g = el("g", { stroke: "#0f2a3d", "stroke-width": 1.8, fill: "none" });
+    el("circle", { cx: A.x, cy: A.y - 34, r: 10, fill: "#fff" }, g);
+    el("line", { x1: A.x, y1: A.y - 24, x2: A.x, y2: A.y + 4 }, g);
+    el("line", { x1: A.x - 16, y1: A.y - 14, x2: A.x + 16, y2: A.y - 14 }, g);
+    el("line", { x1: A.x, y1: A.y + 4, x2: A.x - 13, y2: A.y + 24 }, g);
+    el("line", { x1: A.x, y1: A.y + 4, x2: A.x + 13, y2: A.y + 24 }, g);
+    const t = el("text", { x: A.x, y: A.y + 42, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#0f2a3d" });
+    t.textContent = A.nom;
+  }
+})();
+</script>
+</body>
+</html>

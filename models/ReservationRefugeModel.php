@@ -33,6 +33,9 @@ class ReservationRefugeModel
     private ?string $nomRefuge = null;
     private ?string $adresseRefuge = null;
     private ?string $nomZone = null;
+    private ?string $horairesRefuge = null;
+    private ?string $nomEntreprise = null;   // page admin des réservations
+    private ?string $nomCitoyen = null;      // page admin des réservations
 
     public function __construct()
     {
@@ -52,6 +55,9 @@ class ReservationRefugeModel
     public function getNomRefuge(): ?string { return $this->nomRefuge; }
     public function getAdresseRefuge(): ?string { return $this->adresseRefuge; }
     public function getNomZone(): ?string { return $this->nomZone; }
+    public function getHorairesRefuge(): ?string { return $this->horairesRefuge; }
+    public function getNomEntreprise(): ?string { return $this->nomEntreprise; }
+    public function getNomCitoyen(): ?string { return $this->nomCitoyen; }
 
     public function isActive(): bool { return in_array($this->statut, self::STATUTS_ACTIFS, true); }
 
@@ -69,6 +75,9 @@ class ReservationRefugeModel
     public function setNomRefuge(?string $nom): void { $this->nomRefuge = $nom; }
     public function setAdresseRefuge(?string $adresse): void { $this->adresseRefuge = $adresse; }
     public function setNomZone(?string $nom): void { $this->nomZone = $nom; }
+    public function setHorairesRefuge(?string $horaires): void { $this->horairesRefuge = $horaires; }
+    public function setNomEntreprise(?string $nom): void { $this->nomEntreprise = $nom; }
+    public function setNomCitoyen(?string $nom): void { $this->nomCitoyen = $nom; }
 
     // ---------------- CONVERSION ligne SQL → objet ----------------
     public static function fromArray(array $row): self
@@ -87,6 +96,9 @@ class ReservationRefugeModel
         $r->setNomRefuge(isset($row['nom_refuge']) ? (string) $row['nom_refuge'] : null);
         $r->setAdresseRefuge(isset($row['adresse_refuge']) ? (string) $row['adresse_refuge'] : null);
         $r->setNomZone(isset($row['nom_zone']) ? (string) $row['nom_zone'] : null);
+        $r->setHorairesRefuge(isset($row['horaires_refuge']) ? (string) $row['horaires_refuge'] : null);
+        $r->setNomEntreprise(isset($row['nom_entreprise']) ? (string) $row['nom_entreprise'] : null);
+        $r->setNomCitoyen(isset($row['nom_citoyen']) ? (string) $row['nom_citoyen'] : null);
         return $r;
     }
 }

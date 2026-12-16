@@ -31,7 +31,7 @@ ob_start();
         <div class="page-hero__row">
           <div>
             <p class="eyebrow">Espace entreprise</p>
-            <h1><?= $isEdit ? 'Modifier « ' . e($refuge->getNom()) . ' »' : 'Ajouter un refuge' ?></h1>
+            <h1><?= $isEdit ? 'Modifier « ' . e($refuge->getNom()) . ' »' : 'Créer une refuge zone' ?></h1>
             <p><?= $isEdit
                 ? 'Les places déjà réservées restent occupées : les places disponibles sont recalculées à partir de la nouvelle capacité.'
                 : 'Votre refuge sera visible sur la carte après validation par l\'administrateur WASLA.' ?></p>
@@ -149,7 +149,7 @@ ob_start();
   </main>
 <?php
 $content     = ob_get_clean();
-$title       = ($isEdit ? 'Modifier un refuge' : 'Ajouter un refuge') . ' — WASLA';
+$title       = ($isEdit ? 'Modifier un refuge' : 'Créer une refuge zone') . ' — WASLA';
 $description = 'Proposez un lieu d\'accueil pendant les coupures.';
 $currentPage = 'refuges';
 $pageCss     = ['pages', 'services'];

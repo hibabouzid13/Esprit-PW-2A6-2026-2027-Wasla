@@ -4,6 +4,7 @@
    - [data-post-sens]          bouton qui ouvre la publication avec le bon type
    - [data-pick-fournisseur]   bouton qui présélectionne le professionnel
    - [data-sens-form]          affiche « urgence » pour une demande, « disponibilité » pour une offre
+   - [data-pour-qui-form]      Priorité santé : affiche « lien » seulement pour un proche
    Les fenêtres s'ouvrent avec data-svc-open (services/core.js) ;
    la validation reste dans validation.js (data-validate / data-rules) et en PHP.
    ============================================================ */
@@ -42,6 +43,21 @@
       syncSens(form);
       form.addEventListener("change", (event) => {
         if (event.target.name === "sens") syncSens(form);
+      });
+    });
+
+    // Priorité santé : le champ « lien » n'apparaît que « pour un proche ».
+    // (Affichage seulement : c'est le PHP qui exige le lien dans ce cas.)
+    document.querySelectorAll("form[data-pour-qui-form]").forEach((form) => {
+      const sync = () => {
+        const checked = form.querySelector('input[name="pour_qui"]:checked');
+        form.querySelectorAll("[data-when-pour-qui]").forEach((block) => {
+          block.hidden = !checked || block.getAttribute("data-when-pour-qui") !== checked.value;
+        });
+      };
+      sync();
+      form.addEventListener("change", (event) => {
+        if (event.target.name === "pour_qui") sync();
       });
     });
 

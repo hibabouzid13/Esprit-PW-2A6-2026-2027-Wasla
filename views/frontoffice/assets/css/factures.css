@@ -537,6 +537,53 @@
 .bill-wizard--full .bill-option { margin-top: 0; }
 .bill-wizard--full .bill-pills { justify-content: flex-start; }
 
+/* ---------- Météo de la période (API Open-Meteo, page « Voir ») ---------- */
+.bill-meteo h2 { display: flex; align-items: center; gap: 8px; }
+.bill-meteo h2 svg { width: 18px; height: 18px; color: var(--b-amber-text); }
+.bill-meteo .bill-panel__head { margin-bottom: 12px; }
+.bill-meteo__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.bill-meteo__facts dt { display: flex; align-items: center; gap: 5px; }
+.bill-meteo__facts dt svg { width: 13px; height: 13px; }
+.bill-meteo__note { margin: 10px 0 0; font-size: 13px; color: var(--b-muted); }
+.bill-meteo__verdict { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 14px 16px; border-radius: var(--b-radius-md); border: 1px solid var(--b-stroke); }
+.bill-meteo__verdict > span svg { width: 20px; height: 20px; margin-top: 2px; }
+.bill-meteo__verdict p { margin: 0; font-size: 13.5px; color: var(--b-text); }
+.bill-meteo__verdict p + p { margin-top: 6px; }
+.bill-meteo__verdict .bill-btn { margin-top: 12px; }
+.bill-meteo__level { font-weight: 800; }
+.bill-meteo__verdict--normal { background: color-mix(in srgb, var(--b-energy) 12%, transparent); }
+.bill-meteo__verdict--normal > span, .bill-meteo__verdict--normal .bill-meteo__level { color: var(--b-energy-text); }
+.bill-meteo__verdict--eleve { background: color-mix(in srgb, var(--b-amber) 14%, transparent); }
+.bill-meteo__verdict--eleve > span, .bill-meteo__verdict--eleve .bill-meteo__level { color: var(--b-amber-text); }
+.bill-meteo__verdict--anormal { background: color-mix(in srgb, var(--b-red) 14%, transparent); }
+.bill-meteo__verdict--anormal > span, .bill-meteo__verdict--anormal .bill-meteo__level { color: var(--b-red-text); }
+.bill-meteo__source { margin: 12px 0 0; font-size: 11.5px; color: var(--b-muted); }
+.bill-meteo__source a { color: inherit; text-decoration: underline; }
+
+/* ---------- Paiement en ligne (Stripe, page « Voir ») ---------- */
+.bill-pay { margin-top: 22px; }
+.bill-pay .bill-btn--pay { width: 100%; justify-content: center; color: #04203a; background: linear-gradient(135deg, var(--b-energy-2), var(--b-water-2)); border: 0; font-weight: 800; }
+.bill-pay .bill-btn--pay:hover { filter: brightness(1.06); }
+.bill-pay p { margin: 8px 0 0; font-size: 12px; text-align: center; }
+.bill-payments h2 { display: flex; align-items: center; gap: 8px; }
+.bill-payments h2 svg { width: 17px; height: 17px; }
+.bill-payments__list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.bill-payments__list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--b-radius-md); background: var(--b-soft); border: 1px solid var(--b-stroke); }
+.bill-payments__list li > span:first-child { display: grid; gap: 2px; font-size: 13.5px; }
+.bill-payments__list .bill-muted { font-size: 12px; }
+.bill-chip--ok { color: var(--b-energy-text); background: color-mix(in srgb, var(--b-energy) 16%, transparent); }
+/* Page « Payer ma facture » : facture à gauche, formulaire de carte Stripe à droite */
+.bill-checkout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; padding-bottom: 48px; }
+.bill-pay-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 17px; }
+.bill-pay-card h2 svg { width: 17px; height: 17px; }
+.bill-pay-element { min-height: 120px; }
+.bill-pay-form .bill-btn--pay { width: 100%; justify-content: center; margin-top: 18px; color: #04203a; background: linear-gradient(135deg, var(--b-energy-2), var(--b-water-2)); border: 0; font-weight: 800; }
+.bill-pay-form .bill-btn--pay:disabled { opacity: 0.55; cursor: progress; }
+.bill-pay-error { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--b-radius-md); color: var(--b-red-text); background: color-mix(in srgb, var(--b-red) 14%, transparent); font-size: 13.5px; }
+.bill-pay-note { margin: 12px 0 0; font-size: 12px; text-align: center; }
+.bill-pay-cancel { width: 100%; justify-content: center; margin-top: 14px; }
+@media (max-width: 1100px) { .bill-checkout { grid-template-columns: 1fr; } }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
   .bill-hero { grid-template-columns: 1fr; }
@@ -665,3 +712,26 @@
   .bill-row__claims-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bill-row__claims { padding-inline: 8px; gap: 4px; }
 }
+
+/* « Remplir depuis une photo » (Gemini Vision) sur le formulaire d'ajout */
+.bill-photo { margin: 0 0 22px; padding: 16px 18px; border: 1px dashed color-mix(in srgb, var(--b-water-2) 55%, transparent); border-radius: var(--b-radius-md); background: color-mix(in srgb, var(--b-water-2) 7%, transparent); }
+.bill-photo__head { display: flex; gap: 12px; align-items: flex-start; }
+.bill-photo__ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; color: var(--b-water-2); background: color-mix(in srgb, var(--b-water-2) 16%, transparent); }
+.bill-photo__ico svg { width: 18px; height: 18px; }
+.bill-photo__title { margin: 0; font-weight: 800; }
+.bill-photo__sub { margin: 2px 0 0; font-size: 13px; opacity: 0.8; }
+.bill-photo__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.bill-photo__pick { cursor: pointer; }
+.bill-photo__pick:focus-within, .bill-photo input[type="file"]:focus-visible + * { outline: 2px solid var(--b-water-2); outline-offset: 2px; }
+.bill-photo__preview { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.bill-photo__read { color: #04203a; background: linear-gradient(135deg, var(--b-energy-2), var(--b-water-2)); border: 0; font-weight: 800; }
+.bill-photo__read:disabled { opacity: 0.5; cursor: not-allowed; }
+.bill-photo.is-loading .bill-photo__read { cursor: progress; }
+.bill-photo.is-loading .bill-photo__ico { animation: bill-photo-pulse 1s ease-in-out infinite alternate; }
+@keyframes bill-photo-pulse { to { opacity: 0.35; } }
+.bill-photo__status { margin: 10px 0 0; font-size: 12.5px; opacity: 0.85; }
+.bill-photo__status.is-error { color: var(--b-red-text); opacity: 1; }
+.bill-photo__status.is-ok { color: var(--b-energy-text); opacity: 1; font-weight: 700; }
+/* Champ rempli par la photo : à vérifier par le citoyen */
+.input.is-from-photo, .bill-option.is-from-photo .bill-option__box { box-shadow: 0 0 0 2px color-mix(in srgb, var(--b-energy-2) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .bill-photo.is-loading .bill-photo__ico { animation: none; } }

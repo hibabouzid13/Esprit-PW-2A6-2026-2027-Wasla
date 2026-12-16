@@ -14,6 +14,8 @@ vendor/
 
 # Secrets locaux (clé API de Wasel / Gemini)
 config/wasel.local.php
+# Clé secrète de test Stripe (paiement des factures, Module 2)
+config/stripe.local.php
 # Identifiants MySQL locaux (utilisateur dédié wasla_app)
 config/database.local.php
 

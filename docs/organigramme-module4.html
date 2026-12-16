@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>WASLA — Organigramme du Module 4</title>
+<style>
+  :root{
+    --ink:#0f2a3d; --muted:#5b6b78; --line:#9fb3c2; --bg:#f6f9fb;
+    --root:#0f4c75; --c1:#1b7f79; --c2:#c06c00; --c3:#6a4fb3; --c4:#d4a017; --c5:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--ink);padding:32px}
+  h1{margin:0 0 4px;text-align:center;font-size:22px}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
+  .tree{display:flex;flex-direction:column;align-items:center;min-width:1480px}
+  .root{background:var(--root);color:#fff;border-radius:12px;padding:14px 28px;text-align:center;box-shadow:0 4px 12px rgba(15,76,117,.25)}
+  .root b{display:block;font-size:17px}
+  .root span{font-size:12px;opacity:.85}
+  .vline{width:2px;height:22px;background:var(--line)}
+  .branches{display:flex;gap:18px;position:relative;padding-top:22px}
+  .branches::before{content:"";position:absolute;top:0;left:calc(10% - 3px);right:calc(10% - 3px);height:2px;background:var(--line)}
+  .col{width:280px;display:flex;flex-direction:column;align-items:center;position:relative}
+  .col::before{content:"";position:absolute;top:-22px;left:50%;width:2px;height:22px;background:var(--line)}
+  .head{width:100%;color:#fff;border-radius:10px;padding:10px 12px;text-align:center}
+  .head b{display:block;font-size:14.5px}
+  .head small{display:block;font-size:11px;opacity:.9;margin-top:3px;font-family:Consolas,monospace}
+  .box{width:100%;background:#fff;border:1px solid #dbe4ea;border-left:4px solid var(--c);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:12.3px;line-height:1.45}
+  .box h4{margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
+  .box ul{margin:0;padding-left:16px}
+  .box li{margin:1px 0}
+  .flow{font-family:Consolas,monospace;font-size:11.3px;color:var(--ink)}
+  .c1{--c:var(--c1)} .c1 .head{background:var(--c1)}
+  .c2{--c:var(--c2)} .c2 .head{background:var(--c2)}
+  .c3{--c:var(--c3)} .c3 .head{background:var(--c3)}
+  .c4{--c:#a77d00} .c4 .head{background:var(--c4)}
+  .c5{--c:var(--c5)} .c5 .head{background:var(--c5)}
+  .footer{display:flex;gap:18px;margin-top:30px;min-width:1480px;justify-content:center}
+  .panel{background:#fff;border:1px solid #dbe4ea;border-radius:10px;padding:12px 16px;font-size:12.3px;line-height:1.5}
+  .panel h3{margin:0 0 6px;font-size:13px;color:var(--root)}
+  .panel code{font-size:11.5px;background:#eef3f6;padding:1px 4px;border-radius:4px}
+  .roles span{display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:20px;background:#eef3f6;font-size:11.5px}
+</style>
+</head>
+<body>
+<h1>WASLA — Organigramme du Module 4</h1>
+<div class="sub">Assistance d'urgence, solaire &amp; fournisseurs · Bechir Hellali · PW 2A6, Esprit 2026-2027</div>
+
+<div class="tree">
+  <div class="root">
+    <b>Module 4 — Assistance d'urgence, solaire &amp; fournisseurs</b>
+    <span>routes/module4.php · 39 actions · MVC PHP natif + PDO + MySQL</span>
+  </div>
+  <div class="vline"></div>
+
+  <div class="branches">
+
+    <!-- 1. Demandes -->
+    <div class="col c1">
+      <div class="head"><b>Demandes d'assistance &amp; réponses</b><small>DemandeAssistanceController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Relais de voisinage (demande / offre)</li>
+        <li>Demande d'intervention à un fournisseur</li>
+        <li>Répondre à une demande (bénévole, fournisseur, propriétaire)</li>
+        <li>Modifier, changer le statut, supprimer</li>
+        <li>Accepter / refuser une réponse</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>admin-demandes : liste filtrée</li>
+        <li>admin-demande : fiche + réponses</li>
+      </ul></div>
+      <div class="box"><h4>Cycle de vie</h4>
+        <div class="flow">Demande : ouverte → prise_en_charge → resolue | annulee</div>
+        <div class="flow">Réponse : proposee → acceptee | refusee</div>
+      </div>
+      <div class="box"><h4>Tables</h4><ul><li>demande_assistance</li><li>reponse</li><li>notification</li></ul></div>
+    </div>
+
+    <!-- 2. Fournisseurs -->
+    <div class="col c2">
+      <div class="head"><b>Comptes fournisseurs</b><small>FournisseurController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Inscription (compte actif, non vérifié)</li>
+        <li>Profil : consulter / modifier</li>
+        <li>Changer le mot de passe</li>
+        <li>Supprimer (ou désactiver) son compte</li>
+        <li>Annuaire public des fournisseurs</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>Liste : recherche, spécialité, statut, vérification</li>
+        <li>Fiche + données liées</li>
+        <li>Créer / modifier</li>
+        <li>Vérifier / retirer la vérification</li>
+        <li>Suspendre / réactiver · Supprimer</li>
+      </ul></div>
+      <div class="box"><h4>Spécialités</h4>
+        <div class="flow">electricien · plombier · maintenance · solaire · hydraulique</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>utilisateur (role = fournisseur)</li></ul></div>
+    </div>
+
+    <!-- 3. Solidaires -->
+    <div class="col c3">
+      <div class="head"><b>Comptes solidaires</b><small>CompteSolidaireController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Bénévole / propriétaire : changer son mot de passe</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>Liste : filtres rôle / statut, recherche</li>
+        <li>Fiche + données liées</li>
+        <li>Créer / modifier un compte</li>
+        <li>Attribuer le rôle à un citoyen</li>
+        <li>Retirer le rôle (refusé s'il a des installations)</li>
+        <li>Suspendre / réactiver · Supprimer</li>
+      </ul></div>
+      <div class="box"><h4>Rôles gérés</h4>
+        <div class="flow">citoyen ⇄ benevole | proprietaire</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>utilisateur (role = benevole | proprietaire)</li></ul></div>
+    </div>
+
+    <!-- 4. Installations -->
+    <div class="col c4">
+      <div class="head"><b>Installations solaires</b><small>InstallationSolaireController</small></div>
+      <div class="box"><h4>Front Office (propriétaire)</h4><ul>
+        <li>Lister / ajouter ses installations</li>
+        <li>Modifier ses installations</li>
+        <li>Changer la disponibilité</li>
+        <li>Supprimer (refusé si une demande en cours en dépend)</li>
+        <li>Proposer une recharge dans une réponse</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>admin-installations : liste filtrée</li>
+        <li>admin-installation : fiche + réponses liées</li>
+        <li>Disponibilité · Suppression</li>
+      </ul></div>
+      <div class="box"><h4>Sécurité métier</h4>
+        <div class="flow">Transaction + SELECT … FOR UPDATE · CHECK puissance_kwc &gt; 0</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>installation_solaire</li></ul></div>
+    </div>
+
+    <!-- 5. Priorité santé -->
+    <div class="col c5">
+      <div class="head"><b>Priorité santé</b><small>PersonnePrioritaireController</small></div>
+      <div class="box"><h4>Front Office</h4><ul>
+        <li>Page publique « Priorité santé »</li>
+        <li>Déclarer une personne (moi / un proche)</li>
+        <li>Suivre ses déclarations</li>
+        <li>Modifier (en attente ou vérifiée)</li>
+        <li>Supprimer à tout moment</li>
+      </ul></div>
+      <div class="box"><h4>Back Office (admin)</h4><ul>
+        <li>Liste filtrée (nom et téléphone masqués)</li>
+        <li>Fiche complète</li>
+        <li>Vérifier, suivre, ajuster la priorité</li>
+        <li>Supprimer</li>
+      </ul></div>
+      <div class="box"><h4>Cycle de vie</h4>
+        <div class="flow">en_attente → verifiee → en_cours → resolue</div>
+        <div class="flow">Priorité : moderee | elevee | critique</div>
+      </div>
+      <div class="box"><h4>Table</h4><ul><li>personne_prioritaire</li></ul></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="footer">
+  <div class="panel" style="width:470px">
+    <h3>Acteurs</h3>
+    <div class="roles"><span>Visiteur</span><span>Citoyen</span><span>Fournisseur</span><span>Bénévole</span><span>Propriétaire solaire</span><span>Administrateur</span></div>
+  </div>
+  <div class="panel" style="width:520px">
+    <h3>Parcours d'une requête (MVC)</h3>
+    <code>index.php?action=…</code> → contrôle CSRF → <code>routes/module4.php</code> (requireRole) → Contrôleur (validation, SQL préparé) → Modèle (<code>fromArray</code>) → Vue (<code>e()</code>) → <code>layout.php</code>
+  </div>
+  <div class="panel" style="width:450px">
+    <h3>Relations principales</h3>
+    utilisateur 1─&lt; demande_assistance, reponse, installation_solaire, personne_prioritaire<br>
+    demande_assistance 1─&lt; reponse <small>(CASCADE)</small><br>
+    installation_solaire 1─&lt; reponse.id_installation <small>(SET NULL)</small>
+  </div>
+</div>
+</body>
+</html>

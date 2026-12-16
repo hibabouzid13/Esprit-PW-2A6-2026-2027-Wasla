@@ -609,12 +609,17 @@ class FactureController extends Controller
                                   periode_debut, periode_fin, quantite, montant, date_echeance, statut, source)
              VALUES (:u, :t, :ra, :rp, :pd, :pf, :q, :m, :e, :s, :src)'
         );
-        return $this->ecrire($stmt, [
+        $errors = $this->ecrire($stmt, [
             'u' => $f->getIdUtilisateur(), 't' => $f->getTypeRessource(),
             'ra' => $f->getReferenceAbonnement(), 'rp' => $f->getReferencePaiement(),
             'pd' => $f->getPeriodeDebut(), 'pf' => $f->getPeriodeFin(), 'q' => $f->getQuantite(),
             'm' => $f->getMontant(), 'e' => $f->getDateEcheance(), 's' => $f->getStatut(), 'src' => 'manuelle',
         ]);
+        if ($errors === []) {
+            // La « facture précédente » des autres factures peut changer : leurs analyses seront recalculées
+            (new AnalyseFactureController())->invalider($idUtilisateur);
+        }
+        return $errors;
     }
 
     /**
@@ -656,7 +661,11 @@ class FactureController extends Controller
                        f.quantite = :q, f.montant = :m, f.date_echeance = :e, f.statut = :s
                 WHERE f.id_facture = :id' . $this->scopeSql($scope, $params);
         $stmt = $this->db->prepare($sql);
-        return $this->ecrire($stmt, $params);
+        $errors = $this->ecrire($stmt, $params);
+        if ($errors === []) {
+            (new AnalyseFactureController())->invalider($titulaire);   // analyses recalculées (météo, écart)
+        }
+        return $errors;
     }
 
     /**
@@ -705,11 +714,20 @@ class FactureController extends Controller
     /** Supprime une facture du périmètre. Retourne false si elle n'existe pas (ou pas autorisée). */
     public function delete(int $id, array $scope): bool
     {
+        $facture = $this->find($id, $scope);
+        if ($facture === null) {
+            return false;
+        }
         $params = ['id' => $id];
         $sql = 'DELETE f FROM facture f WHERE f.id_facture = :id' . $this->scopeSql($scope, $params);
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->rowCount() === 1;
+        $ok = $stmt->rowCount() === 1;
+        if ($ok) {
+            // Son analyse part avec elle (ON DELETE CASCADE) ; celles des autres factures sont recalculées
+            (new AnalyseFactureController())->invalider($facture->getIdUtilisateur());
+        }
+        return $ok;
     }
 
     // ==============================================================

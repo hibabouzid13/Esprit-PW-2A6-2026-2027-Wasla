@@ -1,0 +1,328 @@
+/* =====================================================================
+   qr.css — CONNEXION PAR QR CODE et APPAREILS CONNECTÉS (module commun)
+   Chargé seulement par les pages concernées ($pageCss) : connexion, qr-connexion,
+   appareils, mon-compte. Variables de tokens.css uniquement (thèmes clair et sombre).
+   ===================================================================== */
+
+/* Lien « Se connecter avec QR Code » sous la connexion par le visage */
+.login-qr-link {
+  margin-top: 10px;
+}
+
+/* Nouvel appareil : cadre du QR Code */
+.qr-login {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  text-align: center;
+}
+
+.qr-login__frame {
+  position: relative;
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: #ffffff; /* fond blanc dans les deux thèmes : un QR Code doit rester noir sur blanc pour être lu */
+  box-shadow: var(--shadow-card);
+}
+
+.qr-login__code,
+.qr-login__code svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qr-login__code:empty {
+  border-radius: var(--radius-input);
+  background: linear-gradient(90deg, #eef3f7 25%, #dfe8ef 50%, #eef3f7 75%);
+  background-size: 200% 100%;
+  animation: qr-shimmer 1.2s linear infinite;
+}
+
+@keyframes qr-shimmer {
+  to { background-position: -200% 0; }
+}
+
+.qr-login.is-dimmed .qr-login__code,
+.qr-login.is-scanned .qr-login__code {
+  filter: blur(3px);
+  opacity: 0.35;
+}
+
+.qr-login__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.qr-login__overlay[hidden] {
+  display: none;
+}
+
+.qr-login__timer {
+  min-height: 18px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qr-login__manual {
+  max-width: 320px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+
+.qr-login__short {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-heading);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 20px;
+  letter-spacing: 0.12em;
+}
+
+.qr-steps {
+  display: grid;
+  gap: 6px;
+  margin: 20px 0 0;
+  padding-inline-start: 20px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+
+.qr-steps strong {
+  color: var(--color-heading);
+}
+
+/* États (attente, scanné, confirmé, expiré, refusé) */
+.qr-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-heading);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.qr-state::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.qr-state--waiting { border-color: color-mix(in srgb, var(--color-network-blue) 35%, transparent); background: var(--color-blue-tint); color: var(--color-network-blue); }
+.qr-state--waiting::before { animation: qr-pulse 1.4s ease-in-out infinite; }
+.qr-state--scanned { border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); background: var(--color-amber-tint); color: var(--color-amber-text); }
+.qr-state--success { border-color: color-mix(in srgb, var(--color-emerald) 45%, transparent); background: var(--color-emerald-tint); color: var(--color-emerald-text); }
+.qr-state--expired,
+.qr-state--refused { border-color: color-mix(in srgb, var(--color-outage) 40%, transparent); background: var(--color-red-tint); color: var(--color-outage); }
+
+@keyframes qr-pulse {
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qr-state--waiting::before,
+  .qr-login__code:empty { animation: none; }
+}
+
+/* Appareil connecté : page de scan */
+.qr-scan {
+  max-width: 680px;
+}
+
+.qr-scan__step {
+  display: grid;
+  gap: 16px;
+}
+
+.qr-scan__step[hidden] {
+  display: none;
+}
+
+.qr-scan__step h2:focus {
+  outline: none;
+}
+
+.qr-scan__camera {
+  position: relative;
+  overflow: hidden;
+  width: min(420px, 100%);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-card);
+  background: #000;
+}
+
+.qr-scan__camera[hidden] {
+  display: none;
+}
+
+.qr-scan__camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qr-scan__target {
+  position: absolute;
+  inset: 18% 24%;
+  border: 3px solid var(--color-energy-green);
+  border-radius: 8px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+}
+
+.qr-scan__manual {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.qr-scan__code-input {
+  max-width: 220px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.qr-scan__device {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-top: 0;
+}
+
+.qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.form-alert--warning {
+  margin-top: 0;
+  border-color: color-mix(in srgb, var(--color-warning) 50%, transparent);
+  background: var(--color-amber-tint);
+  color: var(--color-amber-text);
+  line-height: 1.5;
+}
+
+.form-alert--warning strong {
+  display: block;
+}
+
+/* Mon espace : section « Appareils connectés » */
+.account-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 28px 0 14px;
+}
+
+.account-section-head .account-title {
+  margin: 0;
+}
+
+.device-list {
+  display: grid;
+}
+
+.device-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.device-item:last-child {
+  border-bottom: 0;
+}
+
+.device-item__icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-blue-tint);
+  color: var(--color-network-blue);
+}
+
+.device-item__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.device-item.is-current .device-item__icon {
+  background: var(--color-emerald-tint);
+  color: var(--color-emerald-text);
+}
+
+.device-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-item__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.device-item__meta {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+
+.device-item form {
+  margin: 0;
+}
+
+.device-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-emerald-tint);
+  color: var(--color-emerald-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.device-list__footer {
+  margin: 0;
+  padding: 10px 18px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+@media (max-width: 560px) {
+  .device-item {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+
+  .device-item form {
+    width: 100%;
+    padding-inline-start: 54px;
+  }
+}

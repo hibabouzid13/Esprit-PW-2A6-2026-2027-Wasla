@@ -2,7 +2,8 @@
 /**
  * Vue « Mes refuges » — Front Office — espace ENTREPRISE — Module 3 (Louay).
  * Variables reçues : $user (UserModel, rôle entreprise), $refuges (RefugeZoneModel[]),
- *                    $reservations (ReservationRefugeModel[] reçues sur ces refuges).
+ *                    $reservationCounts (array<int, int> : id_refuge => réservations actives).
+ * Les réservations d'un refuge s'affichent sur sa page « Liste des réservations » (route refuge-reservations).
  */
 $refugeStatuts = [
     'en_attente' => ['En attente de validation', 'watch'],
@@ -10,13 +11,6 @@ $refugeStatuts = [
     'complet'    => ['Complet', 'outage'],
     'ferme'      => ['Fermé', 'nodata'],
 ];
-$reservationStatuts = [
-    'en_attente' => ['En attente', 'watch'],
-    'confirmee'  => ['Confirmée', 'normal'],
-    'annulee'    => ['Annulée', 'nodata'],
-    'terminee'   => ['Terminée', 'nodata'],
-];
-$besoinsLabels = ['pmr' => 'Fauteuil roulant', 'medical' => 'Appareil médical', 'bebe' => 'Nourrisson', 'senior' => 'Personne âgée'];
 $serviceLabels = [
     'climatisation' => 'Climatisation', 'eau_potable' => 'Eau potable', 'recharge' => 'Recharge',
     'wifi' => 'Wi-Fi', 'sanitaires' => 'Sanitaires', 'espace_enfants' => 'Espace enfants',
@@ -44,7 +38,7 @@ ob_start();
             <a class="btn btn--outline" href="<?= url('profil-entreprise') ?>"><span data-icon="settings"></span> Mon profil</a>
             <a class="btn btn--outline" href="<?= url('refuges') ?>"><span data-icon="map"></span> Voir la carte</a>
 <?php if ($verifie): ?>
-            <a class="btn btn--primary" href="<?= url('refuge-ajouter') ?>"><span data-icon="plus"></span> Ajouter un refuge</a>
+            <a class="btn btn--primary" href="<?= url('refuge-ajouter') ?>"><span data-icon="plus"></span> Créer une refuge zone</a>
 <?php endif; ?>
           </div>
         </div>
@@ -68,7 +62,7 @@ ob_start();
               </thead>
               <tbody>
 <?php if ($refuges === []): ?>
-                <tr class="data-table__empty"><td colspan="6">Aucun refuge pour le moment.<?php if ($verifie): ?> <a href="<?= url('refuge-ajouter') ?>">Ajouter votre premier refuge</a><?php endif; ?></td></tr>
+                <tr class="data-table__empty"><td colspan="6">Aucun refuge pour le moment.<?php if ($verifie): ?> <a href="<?= url('refuge-ajouter') ?>">Créer votre première refuge zone</a><?php endif; ?></td></tr>
 <?php endif; ?>
 <?php foreach ($refuges as $r): [$label, $badge] = $refugeStatuts[$r->getStatut()] ?? [$r->getStatut(), 'nodata']; ?>
                 <tr>
@@ -78,7 +72,8 @@ ob_start();
                   <td><?= $r->getPlacesDisponibles() ?> / <?= $r->getCapacite() ?></td>
                   <td><span class="status-badge status-badge--<?= $badge ?>"><?= e($label) ?></span></td>
                   <td>
-                    <div class="svc-actions" style="flex-wrap:nowrap;">
+                    <div class="svc-actions" style="flex-wrap:wrap;">
+                      <a class="btn btn--outline btn--sm" href="<?= url('refuge-reservations', ['id' => $r->getIdRefuge()]) ?>">Liste des réservations (<?= (int) ($reservationCounts[$r->getIdRefuge()] ?? 0) ?>)</a>
 <?php if ($verifie): ?>
                       <a class="btn btn--outline btn--sm" href="<?= url('refuge-modifier', ['id' => $r->getIdRefuge()]) ?>">Modifier</a>
 <?php endif; ?>
@@ -96,60 +91,7 @@ ob_start();
           </div>
         </article>
 
-        <article class="card" id="reservations" style="margin-top:20px;">
-          <div class="card__header">
-            <h2 class="card__title">Réservations reçues (<?= count($reservations) ?>)</h2>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr><th>Refuge</th><th>Contact</th><th>Personnes</th><th>Besoins</th><th>Date</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr>
-              </thead>
-              <tbody>
-<?php if ($reservations === []): ?>
-                <tr class="data-table__empty"><td colspan="7">Aucune réservation reçue.</td></tr>
-<?php endif; ?>
-<?php foreach ($reservations as $x): [$label, $badge] = $reservationStatuts[$x->getStatut()] ?? [$x->getStatut(), 'nodata']; ?>
-                <tr>
-                  <td><strong><?= e($x->getNomRefuge()) ?></strong></td>
-                  <td><?= e($x->getNomContact()) ?><br><small><?= e($x->getTelephone()) ?></small></td>
-                  <td><?= $x->getNombrePersonnes() ?></td>
-                  <td><?= e(implode(', ', array_map(fn ($b) => $besoinsLabels[$b] ?? $b, $x->getBesoins())) ?: '—') ?></td>
-                  <td><?= e(dateFr($x->getDateReservation(), true)) ?></td>
-                  <td><span class="status-badge status-badge--<?= $badge ?>"><?= e($label) ?></span></td>
-                  <td>
-<?php if ($x->isActive()): ?>
-                    <div class="svc-actions" style="flex-wrap:nowrap;">
-<?php if ($x->getStatut() === 'en_attente'): ?>
-                      <form method="post" action="<?= url('reservation-statut') ?>">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="id" value="<?= $x->getIdReservation() ?>">
-                        <input type="hidden" name="statut" value="confirmee">
-                        <button class="btn btn--primary btn--sm" type="submit">Confirmer</button>
-                      </form>
-                      <form method="post" action="<?= url('reservation-statut') ?>" data-confirm="Refuser cette réservation ? Les places seront libérées.">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="id" value="<?= $x->getIdReservation() ?>">
-                        <input type="hidden" name="statut" value="annulee">
-                        <button class="btn btn--ghost btn--sm" type="submit">Refuser</button>
-                      </form>
-<?php else: ?>
-                      <form method="post" action="<?= url('reservation-statut') ?>" data-confirm="Marquer cette réservation comme terminée ? Les places seront libérées.">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="id" value="<?= $x->getIdReservation() ?>">
-                        <input type="hidden" name="statut" value="terminee">
-                        <button class="btn btn--outline btn--sm" type="submit">Terminer</button>
-                      </form>
-<?php endif; ?>
-                    </div>
-<?php endif; ?>
-                  </td>
-                </tr>
-<?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-        </article>
+
       </div>
     </section>
   </main>

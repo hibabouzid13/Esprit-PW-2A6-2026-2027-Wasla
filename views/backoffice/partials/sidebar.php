@@ -43,6 +43,7 @@ $groups = [
         'icon'  => 'home',
         'links' => [
             ['admin-refuges', 'Refuges à valider'],
+            ['admin-reservations', 'Réservations des refuges'],
             ['admin-entreprises', 'Comptes entreprises', ['admin-entreprise-form', 'admin-entreprise-voir']],
         ],
     ],
@@ -52,6 +53,8 @@ $groups = [
         'icon'  => 'heart-pulse',
         'links' => [
             ['admin-demandes', "Demandes d'assistance", ['admin-demande']],
+            ['admin-prioritaires', 'Personnes prioritaires', ['admin-prioritaire']],
+            ['admin-installations', 'Installations solaires', ['admin-installation']],
             ['admin-fournisseurs', 'Comptes fournisseurs', ['admin-fournisseur-form', 'admin-fournisseur-voir']],
         ],
     ]] : []),

@@ -14,9 +14,10 @@
 -- Accès depuis PHP : uniquement via PDO (config/database.php → Database::getConnexion()).
 --
 -- Plan :
---   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur, reinitialisation_mdp
+--   COMMUN    zone, utilisateur, notification, tentative_connexion, visage_utilisateur, reinitialisation_mdp,
+--             appareil_session, connexion_qr
 --   MODULE 1  interruption, signalement, confirmation, alerte, lieu_suivi, preference_alerte
---   MODULE 2  facture, consommation, analyse_facture, reclamation
+--   MODULE 2  facture, consommation, analyse_facture, reclamation, paiement
 --   MODULE 3  refuge_zone, reservation_refuge
 --   MODULE 4  installation_solaire, demande_assistance, reponse, personne_prioritaire
 --
@@ -151,6 +152,62 @@ CREATE TABLE IF NOT EXISTS reinitialisation_mdp (
     UNIQUE KEY uq_reinitialisation_jeton (jeton_hash),
     KEY idx_reinitialisation_user (id_utilisateur, date_creation),
     CONSTRAINT fk_reinitialisation_utilisateur FOREIGN KEY (id_utilisateur)
+        REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- appareil_session : « Appareils connectés » de Mon espace (une ligne par session connectée).
+--   La session PHP garde un jeton d'appareil aléatoire ; seul son hachage SHA-256 est ici.
+--   À chaque requête, AuthController::currentUser() vérifie que la ligne existe et n'est pas
+--   révoquée : « Déconnecter cet appareil » prend donc effet à la requête suivante de l'appareil.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS appareil_session (
+    id_appareil        INT          NOT NULL AUTO_INCREMENT,
+    id_utilisateur     INT          NOT NULL,
+    jeton_hash         CHAR(64)     NOT NULL,             -- hash('sha256', jeton gardé dans $_SESSION)
+    type_appareil      ENUM('ordinateur','mobile','tablette') NOT NULL DEFAULT 'ordinateur',
+    navigateur         VARCHAR(40)  NOT NULL DEFAULT 'Navigateur inconnu',
+    systeme            VARCHAR(40)  NOT NULL DEFAULT 'Système inconnu',
+    ip                 VARCHAR(45)  NULL,
+    methode            ENUM('mot_de_passe','visage','qr_code') NOT NULL DEFAULT 'mot_de_passe',
+    date_connexion     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    derniere_activite  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_revocation    DATETIME     NULL,                 -- NULL = session encore autorisée
+    PRIMARY KEY (id_appareil),
+    UNIQUE KEY uq_appareil_jeton (jeton_hash),
+    KEY idx_appareil_user (id_utilisateur, date_revocation, derniere_activite),
+    CONSTRAINT fk_appareil_utilisateur FOREIGN KEY (id_utilisateur)
+        REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- connexion_qr : « Se connecter avec QR Code » (principe de WhatsApp Web).
+--   Le QR contient un jeton aléatoire (jamais de mot de passe ni d'identifiant de session) ;
+--   seuls les hachages du jeton, du code court de secours et du secret du demandeur sont stockés.
+--   Cycle : en_attente → scanne → confirme → utilise   (ou refuse / expire). Une seule utilisation.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS connexion_qr (
+    id_connexion_qr    INT          NOT NULL AUTO_INCREMENT,
+    token_hash         CHAR(64)     NOT NULL,             -- hash('sha256', jeton du QR)
+    code_hash          CHAR(64)     NOT NULL,             -- hash('sha256', code court à 8 caractères)
+    demandeur_hash     CHAR(64)     NOT NULL,             -- hash du secret gardé dans la session du nouvel appareil
+    statut             ENUM('en_attente','scanne','confirme','refuse','utilise','expire') NOT NULL DEFAULT 'en_attente',
+    id_utilisateur     INT          NULL,                 -- compte qui a scanné (renseigné au scan)
+    type_appareil      ENUM('ordinateur','mobile','tablette') NOT NULL DEFAULT 'ordinateur',
+    navigateur         VARCHAR(40)  NOT NULL DEFAULT 'Navigateur inconnu',
+    systeme            VARCHAR(40)  NOT NULL DEFAULT 'Système inconnu',
+    ip                 VARCHAR(45)  NULL,
+    date_creation      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_expiration    DATETIME     NOT NULL,             -- création + 60 s, puis scan + 2 min
+    date_scan          DATETIME     NULL,
+    date_confirmation  DATETIME     NULL,
+    date_utilisation   DATETIME     NULL,
+    PRIMARY KEY (id_connexion_qr),
+    UNIQUE KEY uq_qr_token (token_hash),
+    UNIQUE KEY uq_qr_code (code_hash),
+    KEY idx_qr_demandeur (demandeur_hash),
+    KEY idx_qr_creation (date_creation),
+    CONSTRAINT fk_qr_utilisateur FOREIGN KEY (id_utilisateur)
         REFERENCES utilisateur (id_utilisateur) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -329,17 +386,49 @@ CREATE TABLE IF NOT EXISTS consommation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Résultat de l'analyse d'une facture (relation 1-1 : une analyse par facture).
+-- Calculée par AnalyseFactureController : écart avec la facture précédente croisé avec la météo
+-- de la période (API Open-Meteo, MeteoController). Recalculée quand une facture du citoyen change.
 CREATE TABLE IF NOT EXISTS analyse_facture (
     id_analyse     INT           NOT NULL AUTO_INCREMENT,
     id_facture     INT           NOT NULL,
-    variation_pct  DECIMAL(6,2)  NULL,                   -- écart avec la facture précédente (%)
-    moyenne_zone   DECIMAL(10,2) NULL,                   -- consommation moyenne de la zone, même période
+    variation_pct  DECIMAL(6,2)  NULL,                   -- écart avec la facture précédente (%, par jour)
+    moyenne_zone   DECIMAL(10,2) NULL,                   -- consommation moyenne par jour dans le gouvernorat, même période
     niveau         ENUM('normal','eleve','anormal') NOT NULL DEFAULT 'normal',
     recommandation TEXT          NULL,
+    gouvernorat    VARCHAR(100)  NULL,                   -- lieu de la météo (gouvernorat du citoyen)
+    temp_moyenne   DECIMAL(4,1)  NULL,                   -- °C, moyenne de la période (NULL = météo indisponible)
+    temp_max       DECIMAL(4,1)  NULL,
+    temp_min       DECIMAL(4,1)  NULL,
+    jours_chauds   SMALLINT      NULL,                   -- jours avec un maximum ≥ 30 °C
+    jours_froids   SMALLINT      NULL,                   -- jours avec un minimum < 10 °C
+    ecart_temp     DECIMAL(4,1)  NULL,                   -- °C de plus (ou de moins) que la période précédente
     date_analyse   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_analyse),
     UNIQUE KEY uq_analyse_facture (id_facture),
+    CONSTRAINT chk_analyse_jours CHECK ((jours_chauds IS NULL OR jours_chauds >= 0) AND (jours_froids IS NULL OR jours_froids >= 0)),
     CONSTRAINT fk_analyse_facture FOREIGN KEY (id_facture)
+        REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Paiement en ligne d'une facture (Stripe PaymentIntents, mode test, formulaire de carte sur WASLA), géré par PaiementController.
+-- Relation 1-N : une facture peut avoir plusieurs tentatives (annulées), une seule « payee ».
+-- Le montant est copié depuis la facture au moment du paiement (preuve de ce qui a été payé).
+CREATE TABLE IF NOT EXISTS paiement (
+    id_paiement     INT           NOT NULL AUTO_INCREMENT,
+    id_facture      INT           NOT NULL,
+    stripe_intent   VARCHAR(255)  NOT NULL,              -- identifiant de l'intention de paiement Stripe (pi_…)
+    montant         DECIMAL(10,3) NOT NULL,              -- montant de la facture en dinars
+    montant_stripe  INT           NOT NULL,              -- montant envoyé à Stripe (millimes ou centimes)
+    devise          ENUM('tnd','eur') NOT NULL DEFAULT 'tnd',
+    statut          ENUM('en_attente','payee','annulee') NOT NULL DEFAULT 'en_attente',
+    date_creation   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_paiement   DATETIME      NULL,
+    PRIMARY KEY (id_paiement),
+    UNIQUE KEY uq_paiement_intent (stripe_intent),       -- un paiement Stripe n'est jamais compté deux fois
+    KEY idx_paiement_facture_statut (id_facture, statut),
+    CONSTRAINT chk_paiement_montant CHECK (montant > 0 AND montant_stripe > 0),
+    CONSTRAINT chk_paiement_date CHECK (statut <> 'payee' OR date_paiement IS NOT NULL),
+    CONSTRAINT fk_paiement_facture FOREIGN KEY (id_facture)
         REFERENCES facture (id_facture) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

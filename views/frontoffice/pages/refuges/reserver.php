@@ -11,7 +11,8 @@ $besoinsLabels = [
     'bebe'    => 'Nourrisson',
     'senior'  => 'Personne âgée',
 ];
-$maxPersonnes = min(ReservationRefugeController::PERSONNES_MAX, $refuge->getPlacesDisponibles());
+$isEdit = isset($reservation) && $reservation instanceof ReservationRefugeModel;
+$maxPersonnes = $isEdit ? min(ReservationRefugeController::PERSONNES_MAX, $refuge->getPlacesDisponibles() + $reservation->getNombrePersonnes()) : min(ReservationRefugeController::PERSONNES_MAX, $refuge->getPlacesDisponibles());
 ob_start();
 ?>
   <main id="main">
@@ -27,7 +28,7 @@ ob_start();
         <div class="page-hero__row">
           <div>
             <p class="eyebrow">Zones refuge · Réservation</p>
-            <h1>Réserver une place</h1>
+            <h1><?= $isEdit ? 'Modifier ma réservation' : 'Réserver une place' ?></h1>
             <p><?= e($refuge->getNom()) ?> — <?= e($refuge->getAdresse()) ?>, <?= e($refuge->getNomZone()) ?></p>
           </div>
         </div>
@@ -47,13 +48,13 @@ ob_start();
             </span>
           </div>
           <div class="card__body">
-<?php if ($refuge->getStatut() !== 'ouvert'): ?>
+<?php if ($refuge->getStatut() !== 'ouvert' && !($isEdit && $refuge->getStatut() === 'complet')): ?>
             <div class="form-alert form-alert--error" role="alert">Ce lieu n'accepte pas de réservation pour le moment (<?= $refuge->getStatut() === 'complet' ? 'complet' : 'fermé' ?>).</div>
 <?php else: ?>
 <?php if ($errors !== []): ?>
             <div class="form-alert form-alert--error" role="alert" style="margin-top:0;"><?= e($errors['form'] ?? 'Veuillez corriger les champs indiqués.') ?></div>
 <?php endif; ?>
-            <form class="form-grid" method="post" action="<?= url('refuge-reserver', ['id' => $refuge->getIdRefuge()]) ?>" data-validate style="margin-top:14px;">
+            <form class="form-grid" method="post" action="<?= $isEdit ? url('reservation-modifier', ['id' => $reservation->getIdReservation()]) : url('refuge-reserver', ['id' => $refuge->getIdRefuge()]) ?>" data-validate style="margin-top:14px;">
               <?= csrfField() ?>
               <div class="form-row">
                 <div class="field">
@@ -88,7 +89,7 @@ ob_start();
               <p class="field__hint">L'établissement reçoit votre demande et la confirme. Vous pouvez l'annuler à tout moment depuis « Mes réservations ».</p>
               <div class="svc-actions" style="justify-content:flex-end;">
                 <a class="btn btn--outline btn--sm" href="<?= url('refuges') ?>">Annuler</a>
-                <button class="btn btn--primary btn--sm" type="submit" data-loading="Réservation…">Réserver</button>
+                <button class="btn btn--primary btn--sm" type="submit" data-loading="Réservation…"><?= $isEdit ? 'Enregistrer les modifications' : 'Réserver' ?></button>
               </div>
             </form>
 <?php endif; ?>
@@ -99,7 +100,7 @@ ob_start();
   </main>
 <?php
 $content     = ob_get_clean();
-$title       = 'Réserver une place — WASLA';
+$title       = ($isEdit ? 'Modifier une réservation' : 'Réserver une place') . ' — WASLA';
 $description = 'Réservez une place dans une zone refuge WASLA.';
 $currentPage = 'refuges';
 $pageCss     = ['pages', 'services'];

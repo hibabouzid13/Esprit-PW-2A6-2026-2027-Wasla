@@ -171,3 +171,37 @@ Il serait connecté au compte de la victime (vol de session) : le serveur ne rec
 
 **7. Si on supprimait `requireRole('admin')` en gardant le lien caché aux non-admins ?**
 Oui, un utilisateur normal pourrait y accéder : cacher un lien n'est pas une protection. Il suffit de taper l'adresse (`index.php?action=dashboard`), de la deviner ou de la retrouver dans l'historique. Le contrôle d'accès doit toujours être fait côté serveur, dans le code de la page.
+
+---
+
+## 5. Module 4 — Assistance d'urgence, solaire & fournisseurs (Bechir)
+
+Fichiers : `controllers/DemandeAssistanceController.php`, `FournisseurController.php`, `InstallationSolaireController.php`,
+`PersonnePrioritaireController.php`, `routes/module4.php`, vues `views/frontoffice/pages/assistance/` et
+`views/backoffice/pages/assistance/`. Le module utilise les protections communes ci-dessus (CSRF central, `requireRole()`,
+`e()`, requêtes préparées, `password_hash()`) et ajoute :
+
+| Protection | Pourquoi | Où |
+|---|---|---|
+| Bénévole et propriétaire solaire ne sont **pas des rôles** : ce sont des citoyens (`HELPER_ROLES`, `OWNER_ROLE = 'citoyen'`) | Aucun rôle en dehors de l'`ENUM` de `utilisateur.role` ; pas d'écran qui distribue des rôles | `DemandeAssistanceController`, `InstallationSolaireController` |
+| `isOwner()` + `AND id_utilisateur = :me` dans les `UPDATE` / `DELETE` ; même message « introuvable » | Changer l'id dans l'adresse ne donne accès à rien et ne révèle pas que la ligne existe (IDOR) | `isOwner()` des trois contrôleurs |
+| Le déclarant, l'auteur et le propriétaire viennent de la **session**, jamais du formulaire ; statut initial forcé par le serveur | Impossible de publier au nom d'un autre ou de se déclarer « vérifié » | `create()` des contrôleurs |
+| `$m4Id` (chiffres seulement) et `$m4Post` (une liste devient `""`) | `id[]=1` ou un champ en tableau ne provoque ni avertissement PHP ni enregistrement « Array » | `routes/module4.php` |
+| Aucun numéro de téléphone dans un texte public du Relais | Les coordonnées ne sont pas exposées à tous les visiteurs | `DemandeAssistanceController::checkNoPhone()` |
+| Une seule réponse par personne : contrôle PHP + clé `UNIQUE (id_demande, id_utilisateur)` ; erreur 1062 attrapée | Deux envois simultanés ne créent pas de doublon ni d'erreur fatale | `DemandeAssistanceController::addReponse()` |
+| Accepter une réponse : transaction + `SELECT … FOR UPDATE` sur la demande | La réponse et la demande changent ensemble, ou pas du tout | `DemandeAssistanceController::changeReponseStatut()` |
+| Suppression d'une installation : transaction + `FOR UPDATE`, refusée si une demande en cours en dépend | `ON DELETE SET NULL` ne vide pas en silence une recharge promise | `InstallationSolaireController::delete()` |
+| Priorité santé : réservée au déclarant et au super admin ; nom et téléphone masqués dans la liste admin ; consentement obligatoire (`CHECK consentement = 1`) ; notifications sans donnée médicale | Données de santé protégées | `PersonnePrioritaireController` (`masquerNom()`) |
+| Retours après un POST en liste blanche | Pas de redirection ouverte | `$m4Back`, `$m4InstBack` (`routes/module4.php`) |
+| Formulaires sans validation HTML5 (pas de `type="date"`, `required`…) ; mêmes règles en JS (`data-rules`) et en PHP (`validate()`) | Le comportement est le même avec et sans JavaScript ; seul le PHP protège la base | vues du module |
+
+**Tests à montrer**
+
+| Test | Comment | Résultat attendu |
+|---|---|---|
+| IDOR | En `benevole@wasla.tn`, ouvrir `index.php?action=sante-modifier&id=<déclaration de citoyen@wasla.tn>` | « Déclaration introuvable. » |
+| Accès admin | En citoyen, ouvrir `index.php?action=admin-prioritaires` | **403 Accès refusé** |
+| Doublon | Répondre deux fois à la même demande (deux onglets) | « Vous avez déjà répondu à cette demande. » |
+| Suppression sûre | En `solaire@wasla.tn`, supprimer une installation proposée à une demande en cours | Refusé, avec la proposition de la rendre indisponible |
+| Téléphone public | Publier sur le Relais un texte contenant `22 123 456` | Message d'erreur sous le champ |
+| Masquage | Back Office → Personnes prioritaires | Noms et téléphones masqués (ex. « Fatma B. », « 22 ··· 457 ») |

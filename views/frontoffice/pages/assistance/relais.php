@@ -171,9 +171,12 @@ ob_start();
                 <h2 class="svc-section-title" style="font-size:14px;">Votre rôle</h2>
                 <p class="asst-muted"><?= e(roleLabel($user->getRole())) ?> —
 <?php if (in_array($user->getRole(), DemandeAssistanceController::HELPER_ROLES, true)): ?>
-                  vous pouvez répondre aux demandes d'aide<?= $user->getRole() === 'proprietaire' ? ' et proposer une recharge sur votre installation solaire' : '' ?>.
+                  vous pouvez publier des demandes et répondre à celles de vos voisins<?= $installations !== [] ? ' — et proposer une recharge sur votre installation solaire' : '' ?>.
 <?php else: ?>
-                  vous pouvez publier des demandes et répondre aux offres d'aide. Les bénévoles, fournisseurs et propriétaires solaires répondent à vos demandes.
+                  vous pouvez publier des demandes et répondre aux offres d'aide. Les citoyens et les fournisseurs répondent à vos demandes.
+<?php endif; ?>
+<?php if ($user->getRole() === InstallationSolaireController::OWNER_ROLE): ?>
+                  <br><a class="text-link" href="<?= url('installations') ?>"><span data-icon="solar-panel"></span> <?= $installations !== [] ? 'Gérer mes installations solaires' : 'Déclarer une installation solaire' ?></a>
 <?php endif; ?>
                 </p>
               </div>

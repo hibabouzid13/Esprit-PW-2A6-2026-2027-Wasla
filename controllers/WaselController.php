@@ -32,8 +32,8 @@ class WaselController extends Controller
     /** Modèles gratuits essayés dans l'ordre si config/wasel.local.php n'en donne pas. */
     private const DEFAULT_MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
 
-    /** @return array{api_key: string, models: list<string>} */
-    private static function config(): array
+    /** Clé et modèles Gemini (aussi utilisés par LectureFactureController). @return array{api_key: string, models: list<string>} */
+    public static function config(): array
     {
         $file = __DIR__ . '/../config/wasel.local.php';
         $conf = is_file($file) ? require $file : [];
@@ -230,11 +230,13 @@ TXT;
      */
     private static function appelerGemini(string $apiKey, string $model, array $body): array
     {
-        [$status, $raw, $timeout, $netError] = self::postJson(
+        // Client HTTPS commun (controllers/HttpClient.php) : cURL, ou les flux HTTPS de PHP sans cURL
+        $rep = HttpClient::postJson(
             sprintf(self::API_URL, $model),
             ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey],
             (string) json_encode($body, JSON_UNESCAPED_UNICODE)
         );
+        [$status, $raw, $timeout, $netError] = [$rep['status'], $rep['body'], $rep['timeout'], $rep['error']];
         if ($raw === null) {
             error_log('Wasel / Gemini (' . $model . ') : erreur réseau — ' . $netError);
             return ['ok' => false, 'offline' => true, 'retry' => $timeout,
@@ -265,67 +267,5 @@ TXT;
             return ['ok' => false, 'error' => 'Wasel n\'a pas pu répondre à cette question. Essayez de la reformuler.'];
         }
         return ['ok' => true, 'reply' => $reply];
-    }
-
-    /**
-     * POST HTTPS. Utilise cURL s'il est chargé, sinon les flux HTTPS de PHP (extension openssl) :
-     * sous XAMPP, Apache ne charge souvent pas php_curl.dll (conflit de DLL), alors que la ligne
-     * de commande y arrive. Le certificat du serveur est vérifié dans les deux cas.
-     *
-     * @param list<string> $headers
-     * @return array{0: int, 1: ?string, 2: bool, 3: string} [code HTTP, corps (null = échec réseau), délai dépassé ?, erreur]
-     */
-    private static function postJson(string $url, array $headers, string $payload): array
-    {
-        $timeout = 15;   // au-delà, on passe au modèle suivant
-
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_POST           => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_HTTPHEADER     => $headers,
-                CURLOPT_POSTFIELDS     => $payload,
-                CURLOPT_CONNECTTIMEOUT => 6,
-                CURLOPT_TIMEOUT        => $timeout,
-                CURLOPT_SSL_VERIFYPEER => true,   // jamais désactivé : on vérifie le certificat de Google
-            ]);
-            $raw = curl_exec($ch);
-            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $errno = curl_errno($ch);
-            $error = curl_error($ch);
-            curl_close($ch);
-            return [$status, $raw === false ? null : (string) $raw, $errno === CURLE_OPERATION_TIMEDOUT, $error];
-        }
-
-        $ssl = ['verify_peer' => true, 'verify_peer_name' => true];
-        $cafile = (string) ini_get('openssl.cafile');
-        if ($cafile !== '' && is_file($cafile)) {
-            $ssl['cafile'] = $cafile;
-        }
-        $context = stream_context_create([
-            'http' => [
-                'method'        => 'POST',
-                'header'        => implode("\r\n", $headers),
-                'content'       => $payload,
-                'timeout'       => $timeout,
-                'ignore_errors' => true,   // lire aussi le corps des réponses 4xx/5xx
-            ],
-            'ssl' => $ssl,
-        ]);
-        $start = microtime(true);
-        $raw = @file_get_contents($url, false, $context);
-        $headersRecus = $http_response_header ?? [];
-        if ($raw === false) {
-            $error = error_get_last()['message'] ?? 'échec de la connexion';
-            return [0, null, microtime(true) - $start >= $timeout - 1, $error];
-        }
-        $status = 0;
-        foreach ($headersRecus as $line) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
-                $status = (int) $m[1];   // dernière ligne de statut (après d'éventuelles redirections)
-            }
-        }
-        return [$status, $raw, false, ''];
     }
 }

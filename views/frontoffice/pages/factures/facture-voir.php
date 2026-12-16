@@ -2,7 +2,9 @@
 /**
  * Vue : détail d'une facture — Front Office — Module 2 (Hiba).
  * Variables reçues : $facture (FactureModel, déjà vérifiée : elle appartient au citoyen connecté),
- *                    $precedente (FactureModel|null : facture précédente du même fournisseur, même périmètre).
+ *                    $precedente (FactureModel|null : facture précédente du même fournisseur, même périmètre),
+ *                    $analyse (AnalyseFactureModel|null : météo de la période + niveau, AnalyseFactureController),
+ *                    $paiements (list<PaiementModel> : paiements Stripe de la facture), $paiementEnLigne (bool : Stripe configuré).
  * Depuis cette page : modifier, supprimer (POST + confirmation) ou analyser la facture dans Factures & IA.
  */
 require_once __DIR__ . '/partials/ui.php';
@@ -98,6 +100,15 @@ if ($precedente !== null) {
             <div class="bill-fact"><dt>Enregistrée le</dt><dd><?= e(dateFr($facture->getDateAjout(), true)) ?></dd></div>
           </dl>
 
+<?php if (!$payee && $paiementEnLigne): ?>
+          <!-- Métier avancé : paiement en ligne (Stripe Checkout, mode test). Seul l'id part : le montant est lu en base. -->
+          <form class="bill-pay" method="post" action="<?= url('facture-payer') ?>">
+            <?= csrfField() ?>
+            <input type="hidden" name="id_facture" value="<?= $id ?>">
+            <button class="bill-btn bill-btn--pay" type="submit"><span data-icon="lock"></span>Payer en ligne · <?= e(FactureController::formatMontant($facture->getMontant())) ?></button>
+            <p class="bill-muted">Paiement sécurisé par Stripe (mode test : carte 4242 4242 4242 4242).</p>
+          </form>
+<?php endif; ?>
           <div class="bill-ticket__actions">
             <a class="bill-btn bill-btn--white" href="<?= url('facture-modifier', ['id' => $id]) ?>"><span data-icon="pencil"></span>Modifier la facture</a>
             <form method="post" action="<?= url('facture-supprimer') ?>" data-confirm="Supprimer la <?= e(lcfirst($titre)) ?> ?<?= $nbReclamations['total'] > 0 ? ' Ses ' . $nbReclamations['total'] . ' réclamation(s) seront aussi supprimées.' : '' ?> Cette action est définitive.">
@@ -130,6 +141,73 @@ if ($precedente !== null) {
             <p class="bill-muted">C'est votre première facture <?= e(FactureController::fournisseur($type)) ?> enregistrée : la comparaison sera disponible dès la prochaine.</p>
 <?php endif; ?>
           </article>
+<?php if ($analyse !== null):
+    // Métier avancé : météo de la période (API Open-Meteo) + analyse enregistrée dans analyse_facture
+    $niveau = $analyse->getNiveau();
+    $limiteArchive = MeteoController::dernierJourDisponible();
+    $partielle = $analyse->hasMeteo() && $fin > $limiteArchive;
+?>
+          <article class="bill-panel bill-glass bill-meteo" aria-labelledby="meteo-titre">
+            <div class="bill-panel__head">
+              <div>
+                <h2 id="meteo-titre"><span data-icon="sun"></span>Météo de la période</h2>
+                <p><?= $analyse->getGouvernorat() !== null ? e($analyse->getGouvernorat()) . ' · ' : '' ?>du <?= e(dateFr($facture->getPeriodeDebut())) ?> au <?= e(dateFr($facture->getPeriodeFin())) ?></p>
+              </div>
+            </div>
+<?php if ($analyse->hasMeteo()): ?>
+            <dl class="bill-facts bill-meteo__facts">
+              <div class="bill-fact"><dt>Moyenne</dt><dd><?= e(AnalyseFactureController::degres((float) $analyse->getTempMoyenne())) ?></dd></div>
+              <div class="bill-fact"><dt>Max / min</dt><dd><?= e(number_format((float) $analyse->getTempMax(), 1, ',', ' ')) ?> / <?= e(number_format((float) $analyse->getTempMin(), 1, ',', ' ')) ?> °C</dd></div>
+              <div class="bill-fact"><dt><span data-icon="sun"></span>Jours ≥ 30 °C</dt><dd><?= (int) $analyse->getJoursChauds() ?></dd></div>
+              <div class="bill-fact"><dt><span data-icon="snowflake"></span>Nuits &lt; 10 °C</dt><dd><?= (int) $analyse->getJoursFroids() ?></dd></div>
+            </dl>
+<?php if ($analyse->getEcartTemp() !== null): $ecartT = $analyse->getEcartTemp(); ?>
+            <p class="bill-meteo__note"><?= $ecartT == 0.0 ? 'Même température moyenne' : e(($ecartT > 0 ? '+' : '−') . AnalyseFactureController::degres(abs($ecartT))) ?> par rapport à la période de la facture précédente.</p>
+<?php endif; ?>
+<?php if ($partielle): ?>
+            <p class="bill-meteo__note">Météo arrêtée au <?= e(dateFr($limiteArchive->format('Y-m-d'))) ?> : la fin de la période n'est pas encore archivée, l'analyse sera mise à jour.</p>
+<?php endif; ?>
+<?php elseif ($analyse->getGouvernorat() === null): ?>
+            <p class="bill-muted">Renseignez votre gouvernorat dans <a href="<?= url('mon-profil') ?>">Mon profil</a> pour voir la météo de cette période.</p>
+<?php elseif (new DateTimeImmutable($facture->getPeriodeDebut()) > $limiteArchive): ?>
+            <p class="bill-muted">La météo de cette période sera disponible à partir du <?= e(dateFr((new DateTimeImmutable($facture->getPeriodeDebut()))->modify('+' . MeteoController::DELAI_ARCHIVE_JOURS . ' days')->format('Y-m-d'))) ?>.</p>
+<?php else: ?>
+            <p class="bill-muted">Météo momentanément indisponible (service Open-Meteo injoignable). Réessayez plus tard.</p>
+<?php endif; ?>
+
+            <div class="bill-meteo__verdict bill-meteo__verdict--<?= e($niveau) ?>" role="status">
+              <span data-icon="<?= $niveau === 'normal' ? 'circle-check' : ($niveau === 'eleve' ? 'circle-alert' : 'triangle-alert') ?>"></span>
+              <div>
+                <p class="bill-meteo__level"><?= e(AnalyseFactureController::niveauLabel($niveau)) ?></p>
+                <p><?= e((string) $analyse->getRecommandation()) ?></p>
+<?php if ($analyse->getMoyenneZone() !== null): ?>
+                <p>Moyenne des autres foyers de <?= e((string) $analyse->getGouvernorat()) ?> sur la même période : <b><?= e($fmtJour($analyse->getMoyenneZone())) ?></b> (vous : <?= e($fmtJour($parJour)) ?>).</p>
+<?php endif; ?>
+<?php if ($niveau === 'anormal' && $nbReclamations['ouvertes'] === 0): ?>
+                <a class="bill-btn bill-btn--white" href="<?= url('reclamation-ajouter', ['facture' => $id]) ?>"><span data-icon="plus"></span>Contester cette facture</a>
+<?php endif; ?>
+              </div>
+            </div>
+            <p class="bill-meteo__source">Données météo : <a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo.com</a> (CC BY 4.0) · analyse du <?= e(dateFr($analyse->getDateAnalyse(), true)) ?></p>
+          </article>
+<?php endif; ?>
+<?php if ($paiements !== []): ?>
+          <!-- Paiements en ligne de CETTE facture (jointure facture → paiement) -->
+          <article class="bill-panel bill-glass bill-payments" aria-labelledby="paiements-titre">
+            <h2 id="paiements-titre"><span data-icon="lock"></span>Paiements en ligne</h2>
+            <ul class="bill-payments__list">
+<?php foreach ($paiements as $p): $st = $p->getStatut(); ?>
+              <li>
+                <span>
+                  <b><?= e(FactureController::formatMontant($p->getMontant())) ?></b>
+                  <span class="bill-muted"><?= e(dateFr($p->getDatePaiement() ?? $p->getDateCreation(), true)) ?></span>
+                </span>
+                <span class="bill-chip <?= $st === 'payee' ? 'bill-chip--ok' : ($st === 'en_attente' ? 'bill-chip--due' : 'bill-chip--paid') ?>"><?= e(PaiementController::statutLabel($st)) ?></span>
+              </li>
+<?php endforeach; ?>
+            </ul>
+          </article>
+<?php endif; ?>
           <!-- 2e entité : les réclamations de CETTE facture (jointure facture → reclamation) -->
           <article class="bill-panel bill-glass">
             <h2>Réclamations</h2>

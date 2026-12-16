@@ -62,7 +62,7 @@ class RefugeZoneController extends Controller
     public function getPublic(): array
     {
         $stmt = $this->db->query(
-            self::SELECT . " WHERE r.statut <> 'en_attente'
+            self::SELECT . " WHERE r.statut IN ('ouvert','complet','ferme')
                                AND u.role = 'entreprise' AND u.compte_verifie = 1 AND u.statut_compte = 'actif'
                              ORDER BY r.nom"
         );
@@ -248,7 +248,7 @@ class RefugeZoneController extends Controller
     /**
      * Suppression par l'entreprise propriétaire.
      *
-     * @return ?string 'supprime', 'ferme' (il a des réservations : fermé au lieu d'être supprimé) ou null (introuvable)
+     * @return ?string 'supprime', 'ferme' ou 'attente' (historique conservé) ou null (introuvable)
      */
     public function delete(int $id, UserModel $entreprise): ?string
     {
@@ -273,7 +273,7 @@ class RefugeZoneController extends Controller
     /** Retire un refuge de la carte publique (retour en attente de validation). */
     public function suspend(int $id): bool
     {
-        $stmt = $this->db->prepare("UPDATE refuge_zone SET statut = 'en_attente' WHERE id_refuge = :id AND statut <> 'en_attente'");
+        $stmt = $this->db->prepare("UPDATE refuge_zone SET statut = 'en_attente' WHERE id_refuge = :id AND statut IN ('ouvert','complet','ferme')");
         $stmt->execute(['id' => $id]);
         return $stmt->rowCount() > 0;
     }
@@ -295,17 +295,18 @@ class RefugeZoneController extends Controller
 
         $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare('SELECT id_refuge FROM refuge_zone WHERE id_refuge = :id' . $owner . ' FOR UPDATE');
+            $stmt = $this->db->prepare('SELECT id_refuge, statut FROM refuge_zone WHERE id_refuge = :id' . $owner . ' FOR UPDATE');
             $stmt->execute($params);
-            if ($stmt->fetchAll() === []) {
+            $refugeRow = $stmt->fetch();
+            if (!$refugeRow) {
                 $this->db->rollBack();
                 return null;
             }
             $stmt = $this->db->prepare('SELECT COUNT(*) FROM reservation_refuge WHERE id_refuge = :id');
             $stmt->execute(['id' => $id]);
             if ((int) $stmt->fetchColumn() > 0) {
-                $stmt = $this->db->prepare("UPDATE refuge_zone SET statut = 'ferme' WHERE id_refuge = :id" . $owner);
-                $result = 'ferme';
+                $stmt = $this->db->prepare("UPDATE refuge_zone SET statut = IF(statut = 'en_attente', statut, 'ferme') WHERE id_refuge = :id" . $owner);
+                $result = $refugeRow['statut'] === 'en_attente' ? 'attente' : 'ferme';
             } else {
                 $stmt = $this->db->prepare('DELETE FROM refuge_zone WHERE id_refuge = :id' . $owner);
                 $result = 'supprime';
@@ -407,8 +408,14 @@ class RefugeZoneController extends Controller
         }
 
         // Coordonnées facultatives, mais toujours les deux ensemble et en Tunisie
-        $lat = $this->toFloat($post['latitude'] ?? '');
-        $lon = $this->toFloat($post['longitude'] ?? '');
+        $latRaw = self::text($post, 'latitude');
+        $lonRaw = self::text($post, 'longitude');
+        $latDisplay = $existing !== null && $existing->getLatitude() !== null
+            ? rtrim(rtrim(number_format($existing->getLatitude(), 3, '.', ''), '0'), '.') : '';
+        $lonDisplay = $existing !== null && $existing->getLongitude() !== null
+            ? rtrim(rtrim(number_format($existing->getLongitude(), 3, '.', ''), '0'), '.') : '';
+        $lat = $existing !== null && $latRaw === $latDisplay ? $existing->getLatitude() : $this->toFloat($latRaw);
+        $lon = $existing !== null && $lonRaw === $lonDisplay ? $existing->getLongitude() : $this->toFloat($lonRaw);
         if (!isset($errors['latitude']) && !isset($errors['longitude'])) {
             if (($lat === null) !== ($lon === null)) {
                 $errors[$lat === null ? 'latitude' : 'longitude'] = 'Indiquez la latitude ET la longitude, ou aucune des deux.';
