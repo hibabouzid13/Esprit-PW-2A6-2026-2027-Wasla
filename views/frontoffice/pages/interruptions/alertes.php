@@ -1,13 +1,21 @@
 <?php
 /**
  * Vue : Service « Alertes personnalisées » — Front Office — Module 1 (Houssem).
- * Service 01 — Alertes personnalisées. Les listes sont remplies par assets/js/services/alertes.js (données de démonstration).
+ * Service 01 — Alertes personnalisées. Les listes sont remplies par assets/js/services/alertes.js.
+ * Métiers simples « Mes lieux » (LieuSuiviController) et « Mes alertes » (PreferenceAlerteController) :
+ * pour un citoyen connecté, lieux et préférences sont lus en base et enregistrés par des formulaires POST.
+ *
+ * Variables reçues de la route « alertes » : $alertFeed, $alertConfig, $canFollow, $lieux, $pref, $zones,
+ * $placeErrors, $placeOld, $prefErrors.
  */
+$placeEditId = $placeOld['id_lieu'] ?? '';   // erreur pendant une modification → la modale se rouvre en mode « modifier »
 ob_start();
 ?>
   <main id="main" data-service="alertes">
     <!-- Notifications réelles (InterruptionController::getAlertFeed), lues par js/services/alertes.js -->
     <script type="application/json" id="wasla-live-alerts"><?= json_encode($alertFeed, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+    <!-- Lieux suivis et préférences du citoyen (base de données), lus par js/services/alertes.js -->
+    <script type="application/json" id="wasla-alert-config"><?= json_encode($alertConfig, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <section class="page-hero">
       <div class="container">
         <nav class="breadcrumbs" aria-label="Fil d'Ariane">
@@ -28,10 +36,12 @@ ob_start();
               <span data-icon="settings"></span>
               Préférences
             </button>
-            <button class="btn btn--primary" type="button" data-svc-open="place-modal">
+<?php if ($canFollow): ?>
+            <button class="btn btn--primary" type="button" data-place-new>
               <span data-icon="map-pin"></span>
               Suivre un lieu
             </button>
+<?php endif; ?>
           </div>
         </div>
       </div>
@@ -39,7 +49,7 @@ ob_start();
 
     <section class="page-section page-section--soft">
       <div class="container">
-        <p class="svc-notice"><span data-icon="info"></span><span><strong>Source officielle :</strong> les notifications proviennent des interruptions publiées par STEG et SONEDE. Vos lieux, préférences et lectures sont enregistrés uniquement dans ce navigateur ; aucun e-mail ni SMS n'est envoyé.</span></p>
+        <p class="svc-notice"><span data-icon="info"></span><span><strong>Source officielle :</strong> les notifications proviennent des interruptions publiées par STEG et SONEDE. <?= $canFollow ? 'Vos lieux et vos préférences sont enregistrés dans votre compte ; les alertes sont filtrées selon vos choix.' : '<a class="text-link" href="' . e(url('connexion')) . '">Connectez-vous</a> avec un compte citoyen pour suivre vos lieux et choisir vos alertes.' ?> L'état « lu / archivé » reste dans ce navigateur ; aucun e-mail ni SMS n'est envoyé.</span></p>
 
         <div class="summary-grid">
           <div class="summary-card">
@@ -113,12 +123,14 @@ ob_start();
               <div class="card__header">
                 <div>
                   <h2 class="card__title">Mes lieux suivis</h2>
-                  <p class="svc-card-sub">Domicile, travail, proches…</p>
+                  <p class="svc-card-sub">Domicile, travail, proches… (<?= count($lieux) ?> / <?= LieuSuiviController::MAX_LIEUX ?>)</p>
                 </div>
-                <button class="btn btn--outline btn--sm" type="button" data-svc-open="place-modal">
+<?php if ($canFollow): ?>
+                <button class="btn btn--outline btn--sm" type="button" data-place-new>
                   <span data-icon="plus"></span>
                   Ajouter
                 </button>
+<?php endif; ?>
               </div>
               <div class="svc-list" data-place-list></div>
             </article>
@@ -144,53 +156,54 @@ ob_start();
                   <p class="svc-card-sub">Choisissez ce que vous voulez recevoir</p>
                 </div>
               </div>
-              <form class="card__body" data-pref-form novalidate>
+<?php if (!$canFollow): ?>
+              <p class="card__body text-muted">Connectez-vous avec un compte citoyen pour choisir les alertes que vous recevez.</p>
+<?php else: ?>
+              <!-- Contrôle de saisie : data-validate + data-rules (validation.js), mêmes règles en PHP
+                   dans PreferenceAlerteController::save() ; aucune validation HTML5 -->
+              <form class="card__body" data-pref-form data-validate method="post" action="<?= url('alertes-preferences') ?>">
+                <?= csrfField() ?>
+<?php foreach ([
+    ['alerte_eau', 'water', 'droplet', '', 'Alertes eau', 'Coupures SONEDE', $pref->isAlerteEau()],
+    ['alerte_electricite', 'electricity', 'zap', ' svc-icon--green', 'Alertes électricité', 'Coupures STEG', $pref->isAlerteElectricite()],
+    ['uniquement_mes_lieux', 'onlyMyPlaces', 'map-pin', ' svc-icon--gray', 'Uniquement mes lieux', 'Masquer les autres gouvernorats', $pref->isUniquementMesLieux()],
+] as [$name, $key, $icon, $tone, $label, $hint, $on]): ?>
                 <div class="svc-setting">
-                  <span class="svc-setting__label"><span class="svc-icon svc-icon--sm" data-icon="droplet"></span><span>Alertes eau<small>Coupures, pression, pénurie</small></span></span>
-                  <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Alertes eau" data-pref-switch="water"></button>
+                  <span class="svc-setting__label"><span class="svc-icon svc-icon--sm<?= $tone ?>" data-icon="<?= $icon ?>"></span><span><?= e($label) ?><small><?= e($hint) ?></small></span></span>
+                  <input type="hidden" name="<?= $name ?>" value="<?= $on ? '1' : '0' ?>" data-pref-value="<?= $key ?>">
+                  <button class="switch" type="button" role="switch" aria-checked="<?= $on ? 'true' : 'false' ?>" aria-label="<?= e($label) ?>" data-pref-switch="<?= $key ?>"></button>
                 </div>
-                <div class="svc-setting">
-                  <span class="svc-setting__label"><span class="svc-icon svc-icon--sm svc-icon--green" data-icon="zap"></span><span>Alertes électricité<small>Coupures, délestages, incidents</small></span></span>
-                  <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Alertes électricité" data-pref-switch="electricity"></button>
-                </div>
-                <div class="svc-setting">
-                  <span class="svc-setting__label"><span class="svc-icon svc-icon--sm svc-icon--gray" data-icon="map-pin"></span><span>Uniquement mes lieux<small>Masquer les autres gouvernorats</small></span></span>
-                  <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Uniquement mes lieux" data-pref-switch="onlyMyPlaces"></button>
-                </div>
-
-                <div class="field" style="margin-top:16px;">
-                  <label>Catégories reçues</label>
-                  <div class="svc-check-grid" data-pref-categories></div>
-                  <p class="field__error" id="pref-cat-error" data-error-for="categories"></p>
-                </div>
+<?php endforeach; ?>
 
                 <div class="field" style="margin-top:16px;">
                   <label for="pref-min">Gravité minimale</label>
-                  <select class="select" id="pref-min" name="minSeverity">
-                    <option value="info">Toutes les alertes</option>
-                    <option value="moderee">Modérée et plus</option>
-                    <option value="elevee">Élevée et plus</option>
-                    <option value="critique">Critique uniquement</option>
+                  <select class="select<?= invalidClass($prefErrors, 'gravite_min') ?>" id="pref-min" name="gravite_min" data-rules="required|in:info,moderee,elevee,critique"<?= PreferenceAlerteController::messageAttrs('gravite_min') ?>>
+<?php foreach (['info' => 'Toutes les alertes', 'moderee' => 'Modérée et plus', 'elevee' => 'Élevée et plus', 'critique' => 'Critique uniquement'] as $val => $lab): ?>
+                    <option value="<?= $val ?>"<?= $pref->getGraviteMin() === $val ? ' selected' : '' ?>><?= e($lab) ?></option>
+<?php endforeach; ?>
                   </select>
+                  <p class="field__hint">En cours = critique · commence dans moins de 24 h = élevée · plus tard = modérée · terminée = information.</p>
+                  <?= fieldError($prefErrors, 'gravite_min') ?>
                 </div>
 
                 <div class="field" style="margin-top:16px;">
                   <label>Canaux de notification</label>
                   <div class="svc-check-grid">
-                    <label class="checkbox"><input type="checkbox" name="channels" value="site"> Sur le site</label>
-                    <label class="checkbox"><input type="checkbox" name="channels" value="email"> E-mail</label>
-                    <label class="checkbox"><input type="checkbox" name="channels" value="sms"> SMS</label>
+                    <label class="checkbox"><input type="checkbox" name="canal_site" value="1"<?= $pref->isCanalSite() ? ' checked' : '' ?>> Sur le site</label>
+                    <label class="checkbox"><input type="checkbox" name="canal_email" value="1"<?= $pref->isCanalEmail() ? ' checked' : '' ?>> E-mail</label>
+                    <label class="checkbox"><input type="checkbox" name="canal_sms" value="1"<?= $pref->isCanalSms() ? ' checked' : '' ?>> SMS</label>
                   </div>
                   <p class="field__hint">E-mail et SMS : envoi non connecté dans ce prototype.</p>
-                  <p class="field__error" id="pref-chan-error" data-error-for="channels"></p>
+                  <?= fieldError($prefErrors, 'canaux') ?>
                 </div>
 
                 <div class="field" style="margin-top:16px;">
                   <label>Fréquence</label>
                   <div class="svc-radio-row">
-                    <label class="svc-radio"><input type="radio" name="frequency" value="immediate"><span>Immédiate</span></label>
-                    <label class="svc-radio"><input type="radio" name="frequency" value="daily"><span>Résumé quotidien</span></label>
+                    <label class="svc-radio"><input type="radio" name="frequence" value="immediate" data-rules="required|in:immediate,quotidienne"<?= PreferenceAlerteController::messageAttrs('frequence') ?><?= $pref->getFrequence() === 'immediate' ? ' checked' : '' ?>><span>Immédiate</span></label>
+                    <label class="svc-radio"><input type="radio" name="frequence" value="quotidienne"<?= $pref->getFrequence() === 'quotidienne' ? ' checked' : '' ?>><span>Résumé quotidien</span></label>
                   </div>
+                  <?= fieldError($prefErrors, 'frequence') ?>
                 </div>
 
                 <button class="btn btn--secondary btn--block" type="submit" style="margin-top:18px;">
@@ -198,6 +211,7 @@ ob_start();
                   Enregistrer mes préférences
                 </button>
               </form>
+<?php endif; ?>
             </article>
           </aside>
         </div>
@@ -219,52 +233,70 @@ ob_start();
       </div>
     </div>
 
-    <!-- Ajout d'un lieu suivi -->
-    <div class="modal svc-modal" id="place-modal" role="dialog" aria-modal="true" aria-labelledby="place-modal-title" hidden>
+<?php if ($canFollow): ?>
+    <!-- Ajout / modification d'un lieu suivi -->
+    <div class="modal svc-modal" id="place-modal" role="dialog" aria-modal="true" aria-labelledby="place-modal-title" hidden<?= $placeErrors ? ' data-open-on-load' : '' ?>>
       <div class="modal__panel modal__panel--narrow">
         <div class="modal__head">
           <div>
-            <h2 id="place-modal-title">Suivre un nouveau lieu</h2>
-            <p>Vous recevrez les alertes qui concernent ce lieu.</p>
+            <h2 id="place-modal-title" data-place-title><?= $placeEditId !== '' ? 'Modifier ce lieu' : 'Suivre un nouveau lieu' ?></h2>
+            <p>Vous recevrez les alertes qui concernent ce lieu (<?= LieuSuiviController::MAX_LIEUX ?> lieux au plus).</p>
           </div>
           <button class="modal__close" type="button" data-svc-close aria-label="Fermer"><span data-icon="x"></span></button>
         </div>
-        <form class="svc-modal__body form-grid" data-place-form novalidate>
+        <!-- Contrôle de saisie : data-validate + data-rules (validation.js), mêmes règles en PHP
+             dans LieuSuiviController::check() ; nombre maximal et nom unique vérifiés par le serveur -->
+        <form class="svc-modal__body form-grid" data-place-form data-validate method="post" action="<?= url('lieu-enregistrer') ?>">
+          <?= csrfField() ?>
+          <input type="hidden" name="id_lieu" value="<?= e($placeEditId) ?>" data-place-id<?= $placeEditId === '' ? ' disabled' : '' ?>>
           <div class="field">
             <label>Type de lieu</label>
             <div class="svc-radio-row">
-              <label class="svc-radio"><input type="radio" name="kind" value="domicile" data-required="Choisissez un type de lieu."><span><span data-icon="home"></span>Domicile</span></label>
-              <label class="svc-radio"><input type="radio" name="kind" value="travail"><span><span data-icon="briefcase"></span>Travail</span></label>
-              <label class="svc-radio"><input type="radio" name="kind" value="proche"><span><span data-icon="heart"></span>Proche</span></label>
-              <label class="svc-radio"><input type="radio" name="kind" value="autre"><span><span data-icon="map-pin"></span>Autre</span></label>
+<?php $first = true; foreach (['domicile' => ['home', 'Domicile'], 'travail' => ['briefcase', 'Travail'], 'proche' => ['heart', 'Proche'], 'autre' => ['map-pin', 'Autre']] as $val => [$icon, $lab]): ?>
+              <label class="svc-radio"><input type="radio" name="type_lieu" value="<?= $val ?>"<?= $first ? ' data-rules="required|in:domicile,travail,proche,autre"' . LieuSuiviController::messageAttrs('type_lieu') : '' ?><?= ($placeOld['type_lieu'] ?? '') === $val ? ' checked' : '' ?>><span><span data-icon="<?= $icon ?>"></span><?= $lab ?></span></label>
+<?php $first = false; endforeach; ?>
             </div>
-            <p class="field__error" id="place-kind-error" data-error-for="kind"></p>
+            <?= fieldError($placeErrors, 'type_lieu') ?>
           </div>
           <div class="field">
             <label for="place-label">Nom du lieu</label>
-            <input class="input" id="place-label" name="label" placeholder="ex. Chez mes grands-parents" data-required="Donnez un nom à ce lieu." data-min="2" data-autofocus data-max="40">
-            <p class="field__error" id="place-label-error" data-error-for="label"></p>
+            <input class="input<?= invalidClass($placeErrors, 'libelle') ?>" id="place-label" name="libelle" type="text" placeholder="ex. Chez mes grands-parents"
+                   value="<?= e($placeOld['libelle'] ?? '') ?>" data-rules="required|min:2|max:40"<?= LieuSuiviController::messageAttrs('libelle') ?>>
+            <?= fieldError($placeErrors, 'libelle') ?>
           </div>
           <div class="form-row">
             <div class="field">
               <label for="place-gov">Gouvernorat</label>
-              <select class="select" id="place-gov" name="gov" data-required="Choisissez un gouvernorat."></select>
-              <p class="field__error" id="place-gov-error" data-error-for="gov"></p>
+              <select class="select<?= invalidClass($placeErrors, 'id_zone') ?>" id="place-gov" name="id_zone" data-rules="required|int"<?= LieuSuiviController::messageAttrs('id_zone') ?>>
+                <option value="">Choisir un gouvernorat…</option>
+<?php foreach ($zones as $zone): ?>
+                <option value="<?= $zone->getIdZone() ?>"<?= ($placeOld['id_zone'] ?? '') === (string) $zone->getIdZone() ? ' selected' : '' ?>><?= e($zone->getNomZone()) ?></option>
+<?php endforeach; ?>
+              </select>
+              <?= fieldError($placeErrors, 'id_zone') ?>
             </div>
             <div class="field">
-              <label for="place-area">Quartier / délégation</label>
-              <input class="input" id="place-area" name="area" placeholder="ex. El Menzah 6" data-required="Indiquez un quartier." data-min="2" data-max="60">
-              <p class="field__error" id="place-area-error" data-error-for="area"></p>
+              <label for="place-area">Quartier / délégation <span class="text-muted">(facultatif)</span></label>
+              <input class="input<?= invalidClass($placeErrors, 'quartier') ?>" id="place-area" name="quartier" type="text" placeholder="ex. El Menzah 6"
+                     value="<?= e($placeOld['quartier'] ?? '') ?>" data-rules="max:60">
+              <?= fieldError($placeErrors, 'quartier') ?>
             </div>
           </div>
-          <p class="field__hint">Pas besoin d'adresse exacte : le quartier suffit pour recevoir les bonnes alertes.</p>
+          <p class="field__hint">Pas besoin d'adresse exacte : le gouvernorat suffit pour recevoir les bonnes alertes.</p>
           <div class="svc-actions" style="justify-content:flex-end;">
             <button class="btn btn--outline btn--sm" type="button" data-svc-close>Annuler</button>
-            <button class="btn btn--primary btn--sm" type="submit"><span data-icon="plus"></span>Suivre ce lieu</button>
+            <button class="btn btn--primary btn--sm" type="submit"><span data-icon="check"></span><span data-place-submit><?= $placeEditId !== '' ? 'Enregistrer' : 'Suivre ce lieu' ?></span></button>
           </div>
         </form>
       </div>
     </div>
+
+    <!-- Formulaire caché utilisé par alertes.js pour « pause / reprise » et « ne plus suivre » (POST + CSRF) -->
+    <form method="post" hidden data-place-action data-toggle-action="<?= url('lieu-activer') ?>" data-delete-action="<?= url('lieu-supprimer') ?>">
+      <?= csrfField() ?>
+      <input type="hidden" name="id_lieu" value="">
+    </form>
+<?php endif; ?>
   </main>
 <?php
 $content     = ob_get_clean();

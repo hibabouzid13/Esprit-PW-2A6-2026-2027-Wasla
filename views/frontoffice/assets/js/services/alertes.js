@@ -2,6 +2,12 @@
    WASLA — Service 01 · Alertes personnalisées
    Centre de notifications : filtres, lecture / archivage,
    lieux suivis, préférences et carte des zones concernées.
+
+   Métiers simples « Mes lieux » et « Mes alertes » (Module 1) :
+   lieux et préférences viennent de la BASE (bloc JSON wasla-alert-config
+   écrit par la route « alertes ») ; ajout, modification, pause, suppression
+   et préférences partent au serveur par des formulaires POST (jeton CSRF),
+   qui revérifie tout en PHP. Plus aucun lieu ni préférence en localStorage.
    ============================================================ */
 (function () {
   "use strict";
@@ -30,6 +36,17 @@
       return null;
     }
   })();
+
+  // Lieux suivis + préférences du citoyen connecté (null hors page / JSON invalide)
+  const config = (() => {
+    const el = document.getElementById("wasla-alert-config");
+    if (!el) return null;
+    try {
+      return JSON.parse(el.textContent);
+    } catch (error) {
+      return null;
+    }
+  })() || { canFollow: false, maxPlaces: 5, places: [], prefs: null };
 
   // Noms de la base (« Le Kef », « La Manouba ») → noms utilisés par la carte (« El Kef », « Manouba »)
   const govKey = (name) =>
@@ -61,12 +78,16 @@
         }
       }
     : S.repo("alerts", () => D.alerts.map((a, i) => ({ ...a, read: i > 5, archived: false })));
-  const placesRepo = S.repo("alert-places", D.defaultPlaces);
+  // Lieux : lecture seule côté navigateur ; toute modification passe par le serveur
+  const serverPlaces = (config.places || []).map((p) => ({ ...p, gov: canonicalGov(p.gov) }));
 
   const state = {
     alerts: [],
     places: [],
-    prefs: S.store.get("alert-prefs", D.defaultAlertPrefs),
+    // Préférences enregistrées en base ; visiteur ou autre rôle : tout afficher
+    prefs: config.prefs
+      ? { ...config.prefs, categories: Object.keys(CATS) }
+      : { ...D.defaultAlertPrefs, categories: Object.keys(CATS), minSeverity: "info", onlyMyPlaces: false },
     tab: "all",
     category: "",
     severity: "",
@@ -204,6 +225,10 @@
   }
 
   function renderPlaces() {
+    if (!config.canFollow) {
+      placeList.innerHTML = S.emptyState({ icon: "map-pin", title: "Réservé aux citoyens", text: "Connectez-vous avec un compte citoyen pour suivre votre domicile, votre travail ou un proche." });
+      return;
+    }
     if (!state.places.length) {
       placeList.innerHTML = S.emptyState({ icon: "map-pin", title: "Aucun lieu suivi", text: "Ajoutez votre domicile, votre travail ou le domicile d'un proche." });
       return;
@@ -216,9 +241,10 @@
           <span class="svc-icon svc-icon--sm" data-icon="${placeIcons[place.kind] || "map-pin"}"></span>
           <div class="svc-place__body">
             <button class="text-link" type="button" data-place-filter title="Afficher les alertes de ce lieu" style="font-size:13px;">${S.esc(place.label)}</button>
-            <p class="svc-place__sub">${S.esc(place.area)}, ${S.esc(place.gov)} · ${count ? `<strong style="color:var(--color-outage)">${count} alerte${count > 1 ? "s" : ""} active${count > 1 ? "s" : ""}</strong>` : "aucune alerte active"}</p>
+            <p class="svc-place__sub">${place.area ? `${S.esc(place.area)}, ` : ""}${S.esc(place.gov)} · ${count ? `<strong style="color:var(--color-outage)">${count} alerte${count > 1 ? "s" : ""} active${count > 1 ? "s" : ""}</strong>` : "aucune alerte active"}</p>
           </div>
           <button class="switch" type="button" role="switch" aria-checked="${place.enabled}" aria-label="Alertes pour ${S.esc(place.label)}" data-place-toggle></button>
+          <button class="svc-icon-btn" type="button" aria-label="Modifier ${S.esc(place.label)}" data-place-edit><span data-icon="settings"></span></button>
           <button class="svc-icon-btn svc-icon-btn--danger" type="button" aria-label="Ne plus suivre ${S.esc(place.label)}" data-place-delete><span data-icon="trash"></span></button>
         </div>`;
       })
@@ -252,54 +278,20 @@
   }
 
   /* ---------- Préférences ---------- */
+  // Le formulaire est rempli par PHP et envoyé au serveur (route alertes-preferences).
+  // Ici : un interrupteur (bouton) recopie son état dans le champ caché envoyé avec le formulaire.
 
   const prefForm = $("[data-pref-form]");
-
-  function fillPrefs() {
-    const p = state.prefs;
-    prefForm.querySelectorAll("[data-pref-switch]").forEach((sw) => sw.setAttribute("aria-checked", String(Boolean(p[sw.dataset.prefSwitch]))));
-    $("[data-pref-categories]").innerHTML = Object.keys(CATS)
-      .map((key) => `<label class="checkbox"><input type="checkbox" name="categories" value="${key}"${p.categories.includes(key) ? " checked" : ""}> ${S.esc(CATS[key].label)}</label>`)
-      .join("");
-    prefForm.minSeverity.value = p.minSeverity;
-    prefForm.querySelectorAll('[name="channels"]').forEach((box) => {
-      box.checked = Boolean(p.channels[box.value]);
-    });
-    prefForm.querySelectorAll('[name="frequency"]').forEach((radio) => {
-      radio.checked = radio.value === p.frequency;
+  if (prefForm) {
+    prefForm.addEventListener("click", (event) => {
+      const sw = event.target.closest("[data-pref-switch]");
+      if (!sw) return;
+      const on = sw.getAttribute("aria-checked") !== "true";
+      sw.setAttribute("aria-checked", String(on));
+      const hidden = prefForm.querySelector(`[data-pref-value="${sw.dataset.prefSwitch}"]`);
+      if (hidden) hidden.value = on ? "1" : "0";
     });
   }
-
-  prefForm.addEventListener("click", (event) => {
-    const sw = event.target.closest("[data-pref-switch]");
-    if (sw) sw.setAttribute("aria-checked", sw.getAttribute("aria-checked") === "true" ? "false" : "true");
-  });
-
-  prefForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const v = S.values(prefForm);
-    const ok = S.validate(prefForm, (vals) => {
-      const errors = {};
-      if (!vals.categories.length) errors.categories = "Choisissez au moins une catégorie.";
-      if (!vals.channels.length) errors.channels = "Choisissez au moins un canal.";
-      return errors;
-    });
-    if (!ok) return;
-    const read = (key) => prefForm.querySelector(`[data-pref-switch="${key}"]`).getAttribute("aria-checked") === "true";
-    state.prefs = {
-      water: read("water"),
-      electricity: read("electricity"),
-      onlyMyPlaces: read("onlyMyPlaces"),
-      categories: v.categories,
-      minSeverity: v.minSeverity,
-      channels: { site: v.channels.includes("site"), email: v.channels.includes("email"), sms: v.channels.includes("sms") },
-      frequency: v.frequency || "immediate"
-    };
-    S.store.set("alert-prefs", state.prefs);
-    if (!state.prefs.water && !state.prefs.electricity) S.toast("Préférences enregistrées : alertes eau et électricité désactivées.");
-    else S.toast("Préférences enregistrées dans ce navigateur.");
-    renderAll();
-  });
 
   /* ---------- Actions sur les alertes ---------- */
 
@@ -471,13 +463,48 @@
 
   /* ---------- Lieux suivis ---------- */
 
-  async function savePlaces() {
-    try {
-      await placesRepo.save(state.places);
-    } catch (error) {
-      S.toast("Impossible d'enregistrer vos lieux dans ce navigateur.");
-    }
+  const placeModal = $("#place-modal");
+  const placeForm = $("[data-place-form]");
+  const placeAction = $("[data-place-action]");
+
+  // Envoie le formulaire caché (POST + jeton CSRF) vers lieu-activer ou lieu-supprimer
+  function postPlaceAction(url, id) {
+    if (!placeAction) return;
+    placeAction.action = url;
+    placeAction.elements.id_lieu.value = id;
+    placeAction.submit();
   }
+
+  // Ouvre la modale vide (ajout) ou pré-remplie (modification)
+  function openPlaceModal(place) {
+    if (!placeForm) return;
+    placeForm.reset();
+    S.clearErrors(placeForm);
+    placeForm.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+    const idField = placeForm.querySelector("[data-place-id]");
+    idField.disabled = !place;
+    idField.value = place ? place.id : "";
+    $("[data-place-title]").textContent = place ? "Modifier ce lieu" : "Suivre un nouveau lieu";
+    $("[data-place-submit]").textContent = place ? "Enregistrer" : "Suivre ce lieu";
+    if (place) {
+      const radio = placeForm.querySelector(`[name="type_lieu"][value="${place.kind}"]`);
+      if (radio) radio.checked = true;
+      placeForm.elements.libelle.value = place.label;
+      placeForm.elements.id_zone.value = String(place.zone);
+      placeForm.elements.quartier.value = place.area;
+    }
+    S.openModal(placeModal);
+  }
+
+  document.querySelectorAll("[data-place-new]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (state.places.length >= config.maxPlaces) {
+        S.toast(`Vous suivez déjà ${config.maxPlaces} lieux : supprimez-en un pour en ajouter un nouveau.`);
+        return;
+      }
+      openPlaceModal(null);
+    });
+  });
 
   placeList.addEventListener("click", async (event) => {
     const row = event.target.closest("[data-id]");
@@ -485,48 +512,18 @@
     const place = state.places.find((p) => p.id === row.dataset.id);
     if (!place) return;
     if (event.target.closest("[data-place-toggle]")) {
-      place.enabled = !place.enabled;
-      await savePlaces();
-      S.toast(place.enabled ? `Alertes activées pour « ${place.label} ».` : `Alertes en pause pour « ${place.label} ».`);
-      renderAll();
+      postPlaceAction(placeAction.dataset.toggleAction, place.id);
+    } else if (event.target.closest("[data-place-edit]")) {
+      openPlaceModal(place);
     } else if (event.target.closest("[data-place-delete]")) {
-      const ok = await S.confirm({ title: "Ne plus suivre ce lieu ?", text: `Vous ne recevrez plus d'alertes pour « ${place.label} » (${place.area}, ${place.gov}).`, confirmLabel: "Ne plus suivre", danger: true });
-      if (!ok) return;
-      state.places = state.places.filter((p) => p.id !== place.id);
-      if (state.placeGov === place.gov) state.placeGov = "";
-      await savePlaces();
-      S.toast("Lieu supprimé.");
-      renderAll();
+      const where = place.area ? `${place.area}, ${place.gov}` : place.gov;
+      const ok = await S.confirm({ title: "Ne plus suivre ce lieu ?", text: `Vous ne recevrez plus d'alertes pour « ${place.label} » (${where}).`, confirmLabel: "Ne plus suivre", danger: true });
+      if (ok) postPlaceAction(placeAction.dataset.deleteAction, place.id);
     } else if (event.target.closest("[data-place-filter]")) {
       state.placeGov = state.placeGov === place.gov ? "" : place.gov;
       renderAll();
       list.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-  });
-
-  const placeForm = $("[data-place-form]");
-  S.fillGovernorates(placeForm.gov);
-
-  placeForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const ok = S.validate(placeForm, (v) => {
-      const errors = {};
-      if (state.places.length >= 6) errors.label = "Vous suivez déjà 6 lieux : supprimez-en un pour en ajouter un nouveau.";
-      if (state.places.some((p) => p.label.toLowerCase() === v.label.toLowerCase())) errors.label = "Vous suivez déjà un lieu portant ce nom.";
-      return errors;
-    });
-    if (!ok) return;
-    const v = S.values(placeForm);
-    const submit = placeForm.querySelector('[type="submit"]');
-    S.setBusy(submit, true);
-    state.places.push({ id: S.uid("pl"), kind: v.kind, label: v.label, gov: v.gov, area: v.area, enabled: true });
-    await savePlaces();
-    S.setBusy(submit, false);
-    placeForm.reset();
-    S.clearErrors(placeForm);
-    S.closeModal($("#place-modal"));
-    S.toast(`« ${v.label} » est maintenant suivi.`);
-    renderAll();
   });
 
   /* ---------- Démarrage ---------- */
@@ -541,10 +538,12 @@
         renderList();
       }
     });
-    fillPrefs();
     state.map = S.createMap($("[data-alert-map]"), { label: "Carte des alertes et des lieux suivis", onSelect: (id) => (findAlert(id) ? openDetail(id) : null) });
-    [state.alerts, state.places] = await Promise.all([alertsRepo.all(), placesRepo.all()]);
+    state.alerts = await alertsRepo.all();
+    state.places = serverPlaces;
     renderAll();
+    // Erreurs renvoyées par PHP : la modale « lieu » se rouvre avec la saisie
+    if (placeModal && placeModal.hasAttribute("data-open-on-load")) S.openModal(placeModal);
     if (state.map) state.map.fit();
   });
 })();
